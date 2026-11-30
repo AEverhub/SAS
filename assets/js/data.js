@@ -1,0 +1,47 @@
+// 網站內容：資料庫優先，資料庫還沒建立時使用預設內容
+import { getVal } from './fb.js';
+
+const D0 = Date.UTC(2026, 10, 30, 4);
+export const DEFAULTS = {
+  site: {
+    name: 'RMS智慧科技',
+    slogan: '掌握0與1的人，終將掌握全世界',
+    heroTitle: '掌握 0 與 1，\n就能掌握全世界。',
+    heroSub: '從晶片與人工智慧出發，一路做到火箭、衛星與高階機器人。RMS智慧科技，用運算推動下一個時代。',
+    about: '## 我們是誰\nRMS智慧科技是一家從高職校園起步的科技公司，核心專注在**晶片**與**人工智慧**。\n\n我們相信，所有複雜的系統最後都能拆解成 0 與 1。把最基礎的東西做到最好，才有能力挑戰最遠的地方。\n\n## 我們在做什麼\n- **晶片與 AI**：一切產品的運算核心\n- **火箭**：把載具送上天空\n- **衛星**：在軌道上看見世界\n- **高階機器人**：讓運算走進真實環境\n\n## 我們的信念\n> 掌握0與1的人，終將掌握全世界',
+    contact: { email: '', phone: '', address: '', hours: '' },
+    footerNote: ''
+  },
+  banners: {},
+  products: {
+    p1: { order: 1, icon: 'chip', tag: '核心技術', name: '晶片與 AI', summary: '所有產品的運算心臟。從邏輯閘到神經網路，把 0 與 1 變成判斷力。', body: '## 運算的起點\nRMS 的每一項產品，都建立在晶片與人工智慧之上。\n\n- 以運算效率為優先的設計思維\n- 讓 AI 在邊緣裝置上即時運作\n- 與火箭、衛星、機器人共用同一套核心', link: '', linkText: '' },
+    p2: { order: 2, icon: 'rocket', tag: '太空載具', name: '火箭', summary: '把運算送上天空。以精準控制為核心的發射載具。', body: '## 向上\n火箭是 RMS 走向太空的第一步，由自家運算核心負責姿態與導航控制。', link: '', linkText: '' },
+    p3: { order: 3, icon: 'satellite', tag: '軌道系統', name: '衛星', summary: '在軌道上看見世界，把資料即時帶回地面。', body: '## 從軌道看世界\nRMS 衛星以低功耗運算平台為基礎，負責觀測、通訊與資料回傳。', link: '', linkText: '' },
+    p4: { order: 4, icon: 'robot', tag: '智慧機器', name: '高階機器人', summary: '讓 AI 走進真實環境，感知、判斷並動手完成任務。', body: '## 走進真實世界\nRMS 高階機器人結合感測、運算與控制，讓人工智慧在實體世界裡工作。', link: '', linkText: '' },
+    p5: { order: 5, icon: 'rack', tag: '免費工具', name: 'RackForge 機架產生器', summary: '在瀏覽器裡設計 3D 列印的模組化伺服器機架，一鍵下載列印檔。', body: '## 為你的設備量身打造機架\nRackForge 會依照尺寸、承重、散熱與走線空間自動排好機架，並產生可直接列印的 STL 檔與組裝說明。\n\n- 個人與學校免費使用\n- 企業使用請洽授權\n- 所有列印件都帶有 RMS 標誌', link: 'tools.html?t=rackforge', linkText: '開啟 RackForge' }
+  },
+  news: {
+    n1: { title: 'RMS智慧科技官網正式上線', cat: 'notice', pinned: true, date: D0, summary: '新官網整合公司介紹、產品資訊、最新消息與 RMS 帳號服務。', body: '歡迎來到全新的 RMS智慧科技官網。\n\n註冊 **RMS 帳號** 之後，你可以：\n- 在 RackForge 儲存自己的機架設計\n- 透過聯絡表單直接留言給我們', img: '', author: 'RMS' },
+    n2: { title: 'RackForge 機架產生器開放免費使用', cat: 'news', pinned: false, date: D0 - 864e5, summary: '個人與學校可免費設計並列印模組化伺服器機架。', body: 'RackForge 已經開放使用，登入 RMS 帳號後可以把設計存到雲端，隨時回來修改。\n\n[立即開啟 RackForge](tools.html?t=rackforge)', img: '', author: 'RMS' }
+  }
+};
+export const CATS = { notice: '公告', news: '消息', event: '活動' };
+
+let cache;
+// 讀取全站內容；site 節點不存在代表資料庫尚未初始化，整包使用預設值
+export async function loadContent() {
+  if (cache) return cache;
+  cache = (async () => {
+    try {
+      const [site, news, products, banners] = await Promise.all(['site', 'news', 'products', 'banners'].map(k => getVal(k)));
+      if (!site) return { ...structuredClone(DEFAULTS), seeded: false };
+      return { site: { ...DEFAULTS.site, ...site, contact: { ...DEFAULTS.site.contact, ...(site.contact || {}) } }, news: news || {}, products: products || {}, banners: banners || {}, seeded: true };
+    } catch (e) {
+      return { ...structuredClone(DEFAULTS), seeded: false, offline: true };
+    }
+  })();
+  return cache;
+}
+export const list = (o) => Object.entries(o || {}).map(([id, v]) => ({ id, ...v }));
+export const newsSorted = (o) => list(o).sort((a, b) => ((!!b.pinned) - (!!a.pinned)) || (b.date - a.date));
+export const prodSorted = (o) => list(o).sort((a, b) => (a.order ?? 99) - (b.order ?? 99));

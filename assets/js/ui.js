@@ -1,0 +1,150 @@
+// 全站共用：導覽、帳號選單、動畫、提示、對話框
+import { onUser, logout, errText } from './fb.js';
+import { esc } from './md.js';
+import { loadContent } from './data.js';
+
+export const $ = (s, el = document) => el.querySelector(s);
+export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+export const icon = (n) => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+export const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const ROLE = { admin: '管理員', editor: '編輯', member: '會員' };
+export const fmtDate = (ms) => { if (!ms) return ''; const d = new Date(ms); return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`; };
+
+export function toast(msg, type = 'ok', ms = 3200) {
+  const box = $('#toast'); if (!box) return;
+  const el = document.createElement('div');
+  el.className = 'tst ' + type; el.setAttribute('role', type === 'bad' ? 'alert' : 'status');
+  el.innerHTML = icon(type === 'bad' ? 'alert' : 'check') + '<span></span>';
+  el.lastChild.textContent = msg; box.append(el);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, ms);
+}
+
+function dlg(html) {
+  const d = document.createElement('dialog'); d.innerHTML = html; document.body.append(d); d.showModal();
+  d.addEventListener('close', () => setTimeout(() => d.remove(), 50));
+  return d;
+}
+export function confirmDlg(title, text, ok = '確定', danger = false) {
+  return new Promise(res => {
+    const d = dlg(`<h3>${esc(title)}</h3><p>${esc(text)}</p><div class="row"><button class="btn ghost sm" value="0">取消</button><button class="btn ${danger ? 'danger' : 'pri'} sm" value="1">${esc(ok)}</button></div>`);
+    d.addEventListener('click', e => { const b = e.target.closest('button'); if (b) d.close(b.value); });
+    d.addEventListener('close', () => res(d.returnValue === '1'));
+  });
+}
+export function promptDlg(title, label, value = '', { type = 'text', max = 40, ok = '確定', hint = '' } = {}) {
+  return new Promise(res => {
+    const d = dlg(`<form method="dialog"><h3>${esc(title)}</h3><label class="field"><span>${esc(label)}</span><input class="inp" name="v" type="${type}" maxlength="${max}" required autocomplete="${type === 'password' ? 'current-password' : 'off'}"></label>${hint ? `<p class="hint">${esc(hint)}</p>` : ''}<div class="row"><button type="button" class="btn ghost sm" data-x>取消</button><button class="btn pri sm" value="1">${esc(ok)}</button></div></form>`);
+    const inp = $('input', d); inp.value = value; inp.focus(); inp.select();
+    $('[data-x]', d).onclick = () => d.close('0');
+    d.addEventListener('close', () => res(d.returnValue === '1' ? inp.value.trim() : null));
+  });
+}
+export function busy(btn, on) { if (!btn) return; btn.disabled = on; btn.classList.toggle('busy', on); }
+
+// 只允許站內相對路徑，避免被拿來導向外部網站
+export function safeNext(n, def = 'member.html') {
+  n = String(n || '');
+  if (!n || /^[a-z]+:/i.test(n) || n.startsWith('//') || n.startsWith('\\') || n.includes('..')) return def;
+  return /^[a-z0-9_\-./#?=&%]+$/i.test(n) ? n.replace(/^\/+/, '') : def;
+}
+
+function initNav() {
+  const b = $('.burger');
+  if (b) b.onclick = () => { const on = document.body.classList.toggle('nav-open'); b.setAttribute('aria-expanded', on); };
+  $$('.nlinks a').forEach((a, i) => { a.parentElement.style.transitionDelay = (i * 40) + 'ms'; a.onclick = () => document.body.classList.remove('nav-open'); });
+  addEventListener('keydown', e => { if (e.key === 'Escape') { document.body.classList.remove('nav-open'); $('.menu.open')?.classList.remove('open'); } });
+  const box = $('#acct'); if (!box) return;
+  onUser(u => {
+    if (!u) { box.innerHTML = `<a class="acct-btn" href="login.html">${icon('user')}<span class="nm">登入</span></a>`; return; }
+    box.innerHTML = `<button class="acct-btn" aria-haspopup="true" aria-expanded="false"><span class="avatar">${esc((u.name || u.username)[0]?.toUpperCase() || 'R')}</span><span class="nm">${esc(u.name)}</span></button>
+      <div class="menu" role="menu"><div class="who"><b>${esc(u.name)}</b><span>帳號 ${esc(u.username)}　${ROLE[u.role]}</span></div>
+      <a href="member.html" role="menuitem">${icon('user')}會員中心</a>
+      ${u.staff ? `<a href="admin.html" role="menuitem">${icon('shield')}後台管理</a>` : ''}
+      <a href="tools.html?t=rackforge" role="menuitem">${icon('server')}RackForge 機架工具</a>
+      <button data-out role="menuitem">${icon('logout')}登出</button></div>`;
+    const btn = $('.acct-btn', box), m = $('.menu', box);
+    btn.onclick = (e) => { e.stopPropagation(); const on = m.classList.toggle('open'); btn.setAttribute('aria-expanded', on); };
+    $('[data-out]', box).onclick = async () => { try { await logout(); toast('已登出'); if (document.body.dataset.auth) setTimeout(() => location.href = 'index.html', 500); } catch (e) { toast(errText(e), 'bad'); } };
+  });
+  document.addEventListener('click', e => { if (!e.target.closest('.acct')) $('.menu.open')?.classList.remove('open'); });
+}
+
+export function initReveal(root = document) {
+  const els = $$('.rv:not(.in)', root);
+  if (RM || !('IntersectionObserver' in window)) { els.forEach(e => e.classList.add('in')); return; }
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px', threshold: .08 });
+  els.forEach(e => io.observe(e));
+}
+export function spotlight(root = document) {
+  $$('.tile', root).forEach(t => t.addEventListener('pointermove', e => { const r = t.getBoundingClientRect(); t.style.setProperty('--mx', (e.clientX - r.left) + 'px'); t.style.setProperty('--my', (e.clientY - r.top) + 'px'); }));
+}
+export function splitText(el) {
+  if (!el || RM) return;
+  let c = 0;
+  el.innerHTML = [...el.textContent].map(ch => ch === '\n' ? '<br>' : `<span style="--c:${c++}">${ch === ' ' ? '&nbsp;' : esc(ch)}</span>`).join('');
+  el.classList.add('split');
+}
+export function countUp(el) {
+  const to = +el.dataset.to; if (!isFinite(to) || RM) { el.textContent = el.dataset.to; return; }
+  const t0 = performance.now(), dur = 1400;
+  const f = (t) => { const k = Math.min(1, (t - t0) / dur); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(f); };
+  requestAnimationFrame(f);
+}
+
+// 0 與 1 粒子背景：會跟著游標連線，畫面外或分頁隱藏時自動暫停
+export function bitField(cv, { density = 1 } = {}) {
+  if (!cv) return;
+  const ctx = cv.getContext('2d'); let w, h, dpr, pts = [], run = true, mx = -999, my = -999, raf;
+  const size = () => {
+    dpr = Math.min(2, devicePixelRatio || 1); w = cv.clientWidth; h = cv.clientHeight;
+    cv.width = w * dpr; cv.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const n = Math.round(Math.min(140, w * h / 9000) * density);
+    pts = Array.from({ length: n }, () => ({ x: Math.random() * w, y: Math.random() * h, vx: (Math.random() - .5) * .25, vy: (Math.random() - .5) * .25, b: Math.random() < .5 ? '0' : '1', s: 10 + Math.random() * 8, a: .15 + Math.random() * .45 }));
+  };
+  const draw = () => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.font = '600 12px ui-monospace,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const p of pts) {
+      if (!RM) { p.x += p.vx; p.y += p.vy; if (p.x < -20) p.x = w + 20; if (p.x > w + 20) p.x = -20; if (p.y < -20) p.y = h + 20; if (p.y > h + 20) p.y = -20; }
+      const dx = p.x - mx, dy = p.y - my, d = Math.hypot(dx, dy);
+      const near = d < 160 ? 1 - d / 160 : 0;
+      if (near && !RM) { p.x += dx / d * near * .8; p.y += dy / d * near * .8; }
+      ctx.globalAlpha = Math.min(1, p.a + near * .6);
+      ctx.fillStyle = near ? '#5ac8fa' : '#8b929b';
+      ctx.font = `600 ${p.s}px ui-monospace,monospace`;
+      ctx.fillText(p.b, p.x, p.y);
+      if (Math.random() < .002) p.b = p.b === '0' ? '1' : '0';
+    }
+    ctx.globalAlpha = 1; ctx.lineWidth = .6;
+    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+      const a = pts[i], b = pts[j], d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (d < 90) { ctx.strokeStyle = `rgba(142,125,255,${(1 - d / 90) * .22})`; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+    }
+    if (run && !RM) raf = requestAnimationFrame(draw);
+  };
+  size(); draw();
+  addEventListener('resize', () => { size(); if (RM) draw(); });
+  const host = cv.parentElement;
+  host.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); mx = e.clientX - r.left; my = e.clientY - r.top; });
+  host.addEventListener('pointerleave', () => { mx = my = -999; });
+  const set = (on) => { if (on === run) return; run = on; cancelAnimationFrame(raf); if (on && !RM) raf = requestAnimationFrame(draw); };
+  new IntersectionObserver(([e]) => set(e.isIntersecting && !document.hidden)).observe(cv);
+  document.addEventListener('visibilitychange', () => set(!document.hidden));
+}
+
+function fillFooter(site) {
+  const f = $('#footInfo'); if (!f) return;
+  const c = site.contact || {};
+  const rows = [['mail', c.email && `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`], ['phone', c.phone && `<a href="tel:${esc(c.phone.replace(/[^\d+]/g, ''))}">${esc(c.phone)}</a>`], ['map', c.address && esc(c.address)], ['clock', c.hours && esc(c.hours)]].filter(r => r[1]);
+  f.innerHTML = rows.length ? rows.map(([i, h]) => `<li class="ci">${icon(i)}<span>${h}</span></li>`).join('') : `<li><a href="contact.html">透過聯絡表單留言給我們</a></li>`;
+  const s = $('#footSlogan'); if (s) s.textContent = site.slogan;
+  const n = $('#footNote'); if (n && site.footerNote) n.textContent = site.footerNote;
+}
+
+export async function boot() {
+  document.documentElement.classList.remove('no-js');
+  initNav(); initReveal(); spotlight();
+  $$('#year').forEach(e => e.textContent = new Date().getFullYear());
+  const c = await loadContent(); fillFooter(c.site);
+  return c;
+}

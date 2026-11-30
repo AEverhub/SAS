@@ -1,0 +1,154 @@
+{
+  "rules": {
+    "rmsweb": {
+      "site": {
+        ".read": true,
+        ".write": "auth != null && root.child('rmsweb/roles/' + auth.uid).val() === 'admin'",
+        ".validate": "newData.hasChildren(['name', 'slogan'])",
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
+        "slogan": { ".validate": "newData.isString() && newData.val().length <= 60" },
+        "heroTitle": { ".validate": "newData.isString() && newData.val().length <= 60" },
+        "heroSub": { ".validate": "newData.isString() && newData.val().length <= 200" },
+        "about": { ".validate": "newData.isString() && newData.val().length <= 20000" },
+        "footerNote": { ".validate": "newData.isString() && newData.val().length <= 100" },
+        "contact": {
+          "email": { ".validate": "newData.isString() && newData.val().length <= 80" },
+          "phone": { ".validate": "newData.isString() && newData.val().length <= 40" },
+          "address": { ".validate": "newData.isString() && newData.val().length <= 120" },
+          "hours": { ".validate": "newData.isString() && newData.val().length <= 60" },
+          "$other": { ".validate": false }
+        },
+        "updatedAt": { ".validate": "newData.isNumber()" },
+        "updatedBy": { ".validate": "newData.isString() && newData.val().length <= 20" },
+        "$other": { ".validate": false }
+      },
+
+      "banners": {
+        ".read": true,
+        "$id": {
+          ".write": "auth != null && root.child('rmsweb/roles/' + auth.uid).val() === 'admin'",
+          ".validate": "newData.hasChildren(['title'])",
+          "title": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80" },
+          "sub": { ".validate": "newData.isString() && newData.val().length <= 160" },
+          "img": { ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val() === '' || newData.val().beginsWith('https://'))" },
+          "link": { ".validate": "newData.isString() && newData.val().length <= 500 && !newData.val().matches(/^\\s*(javascript|data|vbscript):/i)" },
+          "linkText": { ".validate": "newData.isString() && newData.val().length <= 20" },
+          "order": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        }
+      },
+
+      "news": {
+        ".read": true,
+        ".indexOn": ["date"],
+        "$id": {
+          ".write": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || root.child('rmsweb/roles/' + auth.uid).val() === 'editor')",
+          ".validate": "newData.hasChildren(['title', 'cat', 'date'])",
+          "title": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120" },
+          "cat": { ".validate": "newData.val() === 'news' || newData.val() === 'notice' || newData.val() === 'event'" },
+          "date": { ".validate": "newData.isNumber()" },
+          "pinned": { ".validate": "newData.isBoolean()" },
+          "summary": { ".validate": "newData.isString() && newData.val().length <= 200" },
+          "body": { ".validate": "newData.isString() && newData.val().length <= 20000" },
+          "img": { ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val() === '' || newData.val().beginsWith('https://'))" },
+          "author": { ".validate": "newData.isString() && newData.val().length <= 40" },
+          "authorUid": { ".validate": "newData.val() === auth.uid" },
+          "updatedAt": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        }
+      },
+
+      "drafts": {
+        ".read": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || root.child('rmsweb/roles/' + auth.uid).val() === 'editor')",
+        "$id": {
+          ".write": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || root.child('rmsweb/roles/' + auth.uid).val() === 'editor')",
+          ".validate": "newData.hasChildren(['title', 'cat', 'date'])",
+          "title": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120" },
+          "cat": { ".validate": "newData.val() === 'news' || newData.val() === 'notice' || newData.val() === 'event'" },
+          "date": { ".validate": "newData.isNumber()" },
+          "pinned": { ".validate": "newData.isBoolean()" },
+          "summary": { ".validate": "newData.isString() && newData.val().length <= 200" },
+          "body": { ".validate": "newData.isString() && newData.val().length <= 20000" },
+          "img": { ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val() === '' || newData.val().beginsWith('https://'))" },
+          "author": { ".validate": "newData.isString() && newData.val().length <= 40" },
+          "authorUid": { ".validate": "newData.val() === auth.uid" },
+          "updatedAt": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        }
+      },
+
+      "products": {
+        ".read": true,
+        "$id": {
+          ".write": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || root.child('rmsweb/roles/' + auth.uid).val() === 'editor')",
+          ".validate": "newData.hasChildren(['name'])",
+          "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
+          "tag": { ".validate": "newData.isString() && newData.val().length <= 20" },
+          "icon": { ".validate": "newData.isString() && newData.val().length <= 20" },
+          "order": { ".validate": "newData.isNumber()" },
+          "summary": { ".validate": "newData.isString() && newData.val().length <= 200" },
+          "body": { ".validate": "newData.isString() && newData.val().length <= 20000" },
+          "img": { ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val() === '' || newData.val().beginsWith('https://'))" },
+          "link": { ".validate": "newData.isString() && newData.val().length <= 500 && !newData.val().matches(/^\\s*(javascript|data|vbscript):/i)" },
+          "linkText": { ".validate": "newData.isString() && newData.val().length <= 20" },
+          "updatedAt": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        }
+      },
+
+      "users": {
+        ".read": "auth != null && root.child('rmsweb/roles/' + auth.uid).val() === 'admin'",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.hasChildren(['username', 'name'])",
+          "username": { ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9_]{3,20}$/) && auth.token.email === newData.val() + '@rms.com'" },
+          "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 30" },
+          "createdAt": { ".validate": "newData.isNumber() && (!data.exists() || newData.val() === data.val())" },
+          "$other": { ".validate": false }
+        }
+      },
+
+      "roles": {
+        ".read": "auth != null && root.child('rmsweb/roles/' + auth.uid).val() === 'admin'",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && root.child('rmsweb/roles/' + auth.uid).val() === 'admin' && auth.uid !== $uid",
+          ".validate": "newData.val() === 'admin' || newData.val() === 'editor'"
+        }
+      },
+
+      "racks": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid",
+          "$id": {
+            ".validate": "newData.hasChildren(['name', 'cfg', 'updatedAt'])",
+            "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
+            "cfg": { ".validate": "newData.isString() && newData.val().length <= 20000 && newData.val().matches(/^[zj][A-Za-z0-9_-]+$/)" },
+            "summary": { ".validate": "newData.isString() && newData.val().length <= 60" },
+            "updatedAt": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          }
+        }
+      },
+
+      "messages": {
+        ".read": "auth != null && root.child('rmsweb/roles/' + auth.uid).val() === 'admin'",
+        "$id": {
+          ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || root.child('rmsweb/roles/' + auth.uid).val() === 'admin')",
+          ".validate": "newData.hasChildren(['uid', 'username', 'name', 'topic', 'text', 'createdAt'])",
+          "uid": { ".validate": "newData.isString() && (newData.val() === auth.uid || newData.val() === data.val())" },
+          "username": { ".validate": "newData.isString() && (auth.token.email === newData.val() + '@rms.com' || newData.val() === data.val())" },
+          "name": { ".validate": "newData.isString() && newData.val().length <= 30" },
+          "topic": { ".validate": "newData.isString() && newData.val().length <= 20" },
+          "reply": { ".validate": "newData.isString() && newData.val().length <= 80" },
+          "text": { ".validate": "newData.isString() && newData.val().length >= 5 && newData.val().length <= 2000" },
+          "createdAt": { ".validate": "newData.isNumber() && (!data.exists() || newData.val() === data.val())" },
+          "read": { ".validate": "newData.isBoolean() && (!data.exists() || root.child('rmsweb/roles/' + auth.uid).val() === 'admin') && (data.exists() || newData.val() === false)" },
+          "$other": { ".validate": false }
+        }
+      }
+    }
+  }
+}
