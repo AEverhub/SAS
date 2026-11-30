@@ -5,6 +5,8 @@ const assert = require('node:assert/strict');
 const { POINTS_BANK_DEFAULT, bankWallet, doPointsAction } = require('../points-bank-core');
 const { applyCurrencyAction } = require('../currency-core');
 const { resolvePurchaseTerms } = require('../pricing-core');
+const browserPointsCore = require('../../assets/js/points-bank-core');
+const browserCurrencyCore = require('../../assets/js/currency-core');
 
 const now = 1_800_000_000_000;
 const user = { uid: 'member-1', email: 'member@rms.com', isAdmin: false };
@@ -103,9 +105,9 @@ test('unlimited mode does not apply the configured count as a hard cap', () => {
   bank.treasuryEmail = admin.email;
   bankWallet(bank, user.email).permanent = 5;
   bankWallet(bank, admin.email);
-  const payload = { email: user.email, code: 'math', deviceId: 'device-a', basePrice: 1, limit: { mode: 'none', count: 1 }, expectedCost: 1 };
+  const payload = { email: user.email, code: 'math', deviceId: 'device-a', basePrice: 1, limit: { mode: 'none', count: 1 }, expectedCost: 1, requestId: 'unlimited_buy_first_123' };
   assert.equal(doPointsAction(bank, 'buy', payload, now).ok, true);
-  assert.equal(doPointsAction(bank, 'buy', payload, now + 1).ok, true);
+  assert.equal(doPointsAction(bank, 'buy', { ...payload, requestId: 'unlimited_buy_second_123' }, now + 1).ok, true);
   assert.equal(bankWallet(bank, user.email).permanent, 3);
 });
 
@@ -114,4 +116,55 @@ test('server pricing rejects unpublished quiz and applies the review multiplier 
   assert.equal(resolvePurchaseTerms({ kind: 'quiz', code: 'math' }, user.email, system).reason, 'quiz_unavailable');
   const review = resolvePurchaseTerms({ kind: 'review', code: 'math', basePrice: 1 }, user.email, system);
   assert.deepEqual(review, { ok: true, kind: 'review', code: 'math', basePrice: 12, limit: { mode: 'time', count: 1 } });
+});
+
+test('browser-loaded cores preserve permanent-only redemption and permanent pack purchase', () => {
+  const bank = browserPointsCore.cleanPointsBank({});
+  const wallet = browserPointsCore.bankWallet(bank, user.email);
+  wallet.permanent = 20;
+  wallet.timedLots.push({ id: 'browser-timed', amount: 50, expiresAt: now + 60_000 });
+  const redeemed = browserCurrencyCore.applyCurrencyAction(bank, {
+    action: 'redeem', ...user, payload: { ...request('browser_redeem_123'), currencyAmount: 1 }, now
+  });
+  assert.equal(redeemed.ok, true);
+  assert.equal(wallet.permanent, 10);
+  assert.equal(wallet.timedLots[0].amount, 50);
+  bank.currencyOffers.browser_pack = { id: 'browser_pack', name: '瀏覽器套裝', currencyCost: 1, pointsAmount: 25, enabled: true };
+  const bought = browserCurrencyCore.applyCurrencyAction(bank, {
+    action: 'buyPoints', ...user, payload: { ...request('browser_buy_123456'), offerId: 'browser_pack' }, now
+  });
+  const replay = browserCurrencyCore.applyCurrencyAction(bank, {
+    action: 'buyPoints', ...user, payload: { ...request('browser_buy_123456'), offerId: 'browser_pack' }, now: now + 1
+  });
+  assert.equal(bought.ok, true);
+  assert.equal(bought.pointsBalance, 35);
+  assert.equal(replay.replayed, true);
+  assert.equal(browserPointsCore.bankWallet(bank, user.email).permanent, 35);
+});
+
+test('currency read model initializes an empty points bank', () => {
+  const model = browserCurrencyCore.currencyReadModel({}, { uid: user.uid, email: user.email });
+  assert.equal(model.currencyBalance, 0);
+  assert.equal(model.permanentPoints, 0);
+  assert.equal(model.timedPoints, 0);
+});
+
+test('browser points purchases and transfers replay without double charging', () => {
+  const bank = browserPointsCore.cleanPointsBank({ treasuryEmail: admin.email });
+  browserPointsCore.bankWallet(bank, admin.email);
+  browserPointsCore.bankWallet(bank, user.email).permanent = 5;
+  const purchase = { email: user.email, code: 'math', basePrice: 1, limit: { mode: 'none', count: 1 }, requestId: 'browser_buy_retry_123' };
+  const firstBuy = browserPointsCore.doPointsAction(bank, 'buy', purchase, now);
+  const replayBuy = browserPointsCore.doPointsAction(bank, 'buy', purchase, now + 1);
+  assert.equal(firstBuy.ok, true);
+  assert.equal(replayBuy.replayed, true);
+  assert.equal(browserPointsCore.bankWallet(bank, user.email).permanent, 4);
+
+  const transfer = { email: user.email, toEmail: 'other@rms.com', amount: 2, requestId: 'browser_transfer_retry_123' };
+  const firstTransfer = browserPointsCore.doPointsAction(bank, 'transfer', transfer, now + 2);
+  const replayTransfer = browserPointsCore.doPointsAction(bank, 'transfer', transfer, now + 3);
+  assert.equal(firstTransfer.ok, true);
+  assert.equal(replayTransfer.replayed, true);
+  assert.equal(browserPointsCore.bankWallet(bank, user.email).permanent, 2);
+  assert.equal(browserPointsCore.bankWallet(bank, 'other@rms.com').permanent, 2);
 });

@@ -1,9 +1,13 @@
+(function () {
 'use strict';
 
+const pointsBankCore = typeof module !== 'undefined' && module.exports
+  ? require('./points-bank-core')
+  : globalThis.PointsBankCore;
 const {
   pointsBankKey, roundPoints, bankWallet, walletBalances,
   settleDueLoans, creditPermanent, addLedger
-} = require('./points-bank-core');
+} = pointsBankCore;
 
 const MAX_CURRENCY_OPERATION = 1_000_000;
 const MAX_POINTS_OFFER = 100_000_000;
@@ -136,7 +140,11 @@ function applyCurrencyAction(bank, { action, uid, email, isAdmin = false, payloa
   return result;
 }
 
-module.exports = {
+const currencyCore = {
   MAX_CURRENCY_OPERATION, MAX_POINTS_OFFER, REQUEST_ID_RE,
   applyCurrencyAction, currencyReadModel, currencyWallet, publicOffers
 };
+if (typeof module !== 'undefined' && module.exports) module.exports = currencyCore;
+if (typeof globalThis !== 'undefined') globalThis.CurrencyCore = currencyCore;
+
+})();

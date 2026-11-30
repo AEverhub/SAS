@@ -1,8 +1,9 @@
+(function () {
 function toFirebaseChildKey(value) {
         return encodeURIComponent(String(value || '').trim().toLowerCase()).replace(/\./g, '%2E');
 }
 
-const POINTS_BANK_DEFAULT = { version: 1, treasuryEmail: '', wallets: {}, purchaseCounts: { accounts: {}, devices: {} }, loanLimits: {}, loans: {}, ledger: {}, currencyWallets: {}, currencyOffers: {}, currencyLedger: {}, currencyOps: {} };
+const POINTS_BANK_DEFAULT = { version: 1, treasuryEmail: '', wallets: {}, purchaseCounts: { accounts: {}, devices: {} }, loanLimits: {}, loans: {}, ledger: {}, currencyWallets: {}, currencyOffers: {}, currencyLedger: {}, currencyOps: {}, operationReceipts: {} };
 const pointsBankKey = email => toFirebaseChildKey(email) || '_unknown';
 const roundPoints = value => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 const cleanPointsBank = current => ({
@@ -12,7 +13,12 @@ const cleanPointsBank = current => ({
         purchaseCounts: { accounts: current?.purchaseCounts?.accounts || {}, devices: current?.purchaseCounts?.devices || {} },
         loanLimits: current?.loanLimits || {},
         loans: current?.loans || {},
-        ledger: current?.ledger || {}
+        ledger: current?.ledger || {},
+        currencyWallets: current?.currencyWallets || {},
+        currencyOffers: current?.currencyOffers || {},
+        currencyLedger: current?.currencyLedger || {},
+        currencyOps: current?.currencyOps || {},
+        operationReceipts: current?.operationReceipts || {}
     });
 const bankDateKey = () => {
     const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
@@ -23,7 +29,8 @@ const newBankId = () => `${Date.now()}_${Math.random().toString(36).slice(2, 11)
 const newWallet = () => ({ permanent: 0, timedLots: [] });
 const bankWallet = (bank, email) => {
     const key = pointsBankKey(email);
-        if (!bank.wallets[key]) bank.wallets[key] = newWallet();
+        bank.wallets ||= {};
+        if (!bank.wallets[key] || typeof bank.wallets[key] !== 'object' || Array.isArray(bank.wallets[key])) bank.wallets[key] = newWallet();
         if (!Array.isArray(bank.wallets[key].timedLots)) bank.wallets[key].timedLots = [];
         bank.wallets[key].permanent = roundPoints(Math.max(0, Number(bank.wallets[key].permanent) || 0));
         return bank.wallets[key];
@@ -183,7 +190,7 @@ const setPurchaseStats = (bank, email, deviceId, key, today, stats) => {
         bank.purchaseCounts.accounts[accountKey][key] = { dailyDate: today, dailyCount: stats.accountDaily + 1, globalCount: stats.accountGlobal + 1 };
         bank.purchaseCounts.devices[deviceKey][key] = { dailyDate: today, dailyCount: stats.deviceDaily + 1, globalCount: stats.deviceGlobal + 1 };
     };
-const doPointsAction = (bank, action, payload, now) => {
+const doPointsActionInternal = (bank, action, payload, now) => {
     const email = String(payload.email || '').trim();
         if (action === 'setTreasury') {
         const adminEmail = String(payload.actorEmail || '').trim();
@@ -382,5 +389,24 @@ const doPointsAction = (bank, action, payload, now) => {
         return { ok: false, reason: 'unknown_action' };
     };
 
+const doPointsAction = (bank, action, payload = {}, now) => {
+    const needsReceipt = action === 'transfer' || (action === 'buy' && payload.actorRole !== 'admin');
+    if (!needsReceipt) return doPointsActionInternal(bank, action, payload, now);
+    const requestId = String(payload.requestId || '').trim();
+    if (!/^[A-Za-z0-9_-]{12,80}$/.test(requestId)) return { ok: false, reason: 'invalid_request_id' };
+    bank.operationReceipts ||= {};
+    const email = String(payload.email || '').trim();
+    const key = `${pointsBankKey(email)}_${action}_${requestId}`;
+    const previous = bank.operationReceipts[key];
+    if (previous?.result) return { ...previous.result, changed: false, replayed: true };
+    const result = doPointsActionInternal(bank, action, payload, now);
+    if (result.ok && result.changed) bank.operationReceipts[key] = { requestId, action, email, at: now, result: { ...result } };
+    return result;
+};
 
-module.exports = { POINTS_BANK_DEFAULT, cleanPointsBank, pointsBankKey, roundPoints, bankWallet, walletBalances, deductWallet, settleDueLoans, creditPermanent, addLedger, doPointsAction };
+
+const pointsBankCore = { POINTS_BANK_DEFAULT, cleanPointsBank, pointsBankKey, roundPoints, bankWallet, walletBalances, deductWallet, settleDueLoans, creditPermanent, addLedger, doPointsAction };
+if (typeof module !== 'undefined' && module.exports) module.exports = pointsBankCore;
+if (typeof globalThis !== 'undefined') globalThis.PointsBankCore = pointsBankCore;
+
+})();

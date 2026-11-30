@@ -11,8 +11,8 @@ export const EMU = LOCAL && emuFlag;
 
 export const app = F.initializeApp(FIREBASE_CONFIG);
 export const auth = F.getAuth(app);
-export const currencyAction = makeCurrencyApi(auth);
 export const db = F.getDatabase(app);
+export const currencyAction = makeCurrencyApi(auth);
 if (EMU) {
   F.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
   F.connectDatabaseEmulator(db, '127.0.0.1', 9000);
