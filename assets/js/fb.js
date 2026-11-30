@@ -22,6 +22,7 @@ export const r = (p) => F.ref(db, ROOT + (p ? '/' + p : ''));
 export const USER_RE = /^[a-z0-9_]{3,20}$/;
 export const toEmail = (u) => String(u).trim().toLowerCase() + AUTH_SUFFIX;
 export const fromEmail = (e) => String(e || '').replace(AUTH_SUFFIX, '');
+export const isSystemAdmin = (user) => String(user?.email || user?.u?.email || '').trim().toLowerCase() === 'admin@rms.com';
 
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 export async function getVal(p, ms = 8000) {
@@ -48,8 +49,10 @@ export async function refreshUser() {
     profile = { username, name: u.displayName || username, createdAt: Date.now() };
     try { await setVal('users/' + u.uid, { username, name: profile.name, createdAt: now() }); } catch {}
   }
-  cur = { u, uid: u.uid, username, name: profile?.name || u.displayName || username, role: role || 'member',
-    staff: role === 'admin' || role === 'editor', admin: role === 'admin', profile };
+  const systemAdmin = isSystemAdmin(u);
+  const effectiveRole = systemAdmin ? 'admin' : (role || 'member');
+  cur = { u, uid: u.uid, username, name: profile?.name || u.displayName || username, role: effectiveRole,
+    staff: effectiveRole === 'admin' || effectiveRole === 'editor', admin: effectiveRole === 'admin', profile };
   subs.forEach(f => f(cur));
   return cur;
 }

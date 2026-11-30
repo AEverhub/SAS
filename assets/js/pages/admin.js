@@ -1,6 +1,6 @@
 import { boot, $, $$, icon, toast, busy, fmtDate, confirmDlg, ROLE } from '../ui.js';
 import { esc, md, safeUrl, plain } from '../md.js';
-import { whenUser, onUser, getVal, setVal, updVal, delVal, newKey, now, errText, F, db, r } from '../fb.js';
+import { whenUser, onUser, getVal, setVal, updVal, delVal, newKey, now, errText, F, db, r, isSystemAdmin } from '../fb.js';
 import { DEFAULTS, CATS, list } from '../data.js';
 import { ART_KEYS } from '../art.js';
 
@@ -205,17 +205,18 @@ const P = {
     pane().innerHTML = head('users', '帳號與權限', '管理員：可管理全部內容與帳號。編輯：可發佈消息與管理產品。會員：一般使用者。') + `<label class="uname" style="display:block;max-width:360px;margin-bottom:16px"><span class="sr">搜尋帳號</span>${icon('search')}<input class="inp" id="uq" type="search" placeholder="搜尋帳號或名稱"></label><div id="ul"><div class="skel"></div></div>`;
     let us, rs; try { [us, rs] = await Promise.all([getVal('users'), getVal('roles')]); } catch (x) { $('#ul').innerHTML = `<div class="notice">${icon('alert')}${errText(x)}</div>`; return; }
     rs = V(rs);
-    const L = list(us).map(u => ({ ...u, role: rs[u.id] || 'member' })).sort((a, b) => ({ admin: 0, editor: 1, member: 2 }[a.role] - { admin: 0, editor: 1, member: 2 }[b.role]) || (b.createdAt || 0) - (a.createdAt || 0));
+    const L = list(us).map(u => ({ ...u, role: isSystemAdmin({ email: u.username + '@rms.com' }) ? 'admin' : (rs[u.id] || 'member') })).sort((a, b) => ({ admin: 0, editor: 1, member: 2 }[a.role] - { admin: 0, editor: 1, member: 2 }[b.role]) || (b.createdAt || 0) - (a.createdAt || 0));
     const render = (q = '') => {
       const M = L.filter(u => !q || (u.username + ' ' + u.name).toLowerCase().includes(q));
       $('#ul').innerHTML = `<p class="hint" style="margin-bottom:10px">共 ${L.length} 個帳號${q ? `，符合 ${M.length} 個` : ''}</p><div class="tscroll"><table class="tbl"><thead><tr><th>帳號</th><th>顯示名稱</th><th>建立日期</th><th>身分</th></tr></thead><tbody>${M.slice(0, 300).map(u => `<tr data-id="${esc(u.id)}"><td><b>${esc(u.username)}</b></td><td>${esc(u.name)}</td><td style="white-space:nowrap">${fmtDate(u.createdAt)}</td>
-        <td>${u.id === me.uid ? `<span class="badge ${u.role}">${ROLE[u.role]}（你自己）</span>` : `<select class="inp" style="min-height:38px;width:auto" aria-label="${esc(u.username)} 的身分">${Object.entries(ROLE).map(([k, t]) => `<option value="${k}"${k === u.role ? ' selected' : ''}>${t}</option>`).join('')}</select>`}</td></tr>`).join('')}</tbody></table></div>`;
+        <td>${u.id === me.uid || isSystemAdmin({ email: u.username + '@rms.com' }) ? `<span class="badge ${u.role}">${ROLE[u.role]}${u.id === me.uid ? '（你自己）' : '（固定最高管理員）'}</span>` : `<select class="inp" style="min-height:38px;width:auto" aria-label="${esc(u.username)} 的身分">${Object.entries(ROLE).map(([k, t]) => `<option value="${k}"${k === u.role ? ' selected' : ''}>${t}</option>`).join('')}</select>`}</td></tr>`).join('')}</tbody></table></div>`;
     };
     render();
     $('#uq').oninput = (e) => render(e.target.value.trim().toLowerCase());
     $('#ul').onchange = async (e) => {
       const s = e.target.closest('select'); if (!s) return;
       const id = s.closest('tr').dataset.id, u = L.find(x => x.id === id), v = s.value;
+      if (isSystemAdmin({ email: u.username + '@rms.com' })) { s.value = 'admin'; return toast('admin@rms.com 固定為最高管理員，不可降級。', 'bad'); }
       if (v === 'admin' && !await confirmDlg('設為管理員', `「${u.username}」將可以管理全部內容與所有帳號，確定嗎？`, '設為管理員')) { s.value = u.role; return; }
       try { await (v === 'member' ? delVal('roles/' + id) : setVal('roles/' + id, v)); u.role = v; toast(`已將 ${u.username} 設為${ROLE[v]}`); }
       catch (x) { s.value = u.role; fail(x); }

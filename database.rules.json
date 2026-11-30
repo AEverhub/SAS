@@ -3,7 +3,7 @@
     "rmsweb": {
       "site": {
         ".read": true,
-        ".write": "auth != null && root.child('rmsweb/roles/' + auth.uid).val() === 'admin'",
+        ".write": "auth != null && (auth.token.email === 'admin@rms.com' || root.child('rmsweb/roles/' + auth.uid).val() === 'admin')",
         ".validate": "newData.hasChildren(['name', 'slogan'])",
         "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
         "slogan": { ".validate": "newData.isString() && newData.val().length <= 60" },
@@ -26,7 +26,7 @@
       "banners": {
         ".read": true,
         "$id": {
-          ".write": "auth != null && root.child('rmsweb/roles/' + auth.uid).val() === 'admin'",
+          ".write": "auth != null && (auth.token.email === 'admin@rms.com' || root.child('rmsweb/roles/' + auth.uid).val() === 'admin')",
           ".validate": "newData.hasChildren(['title'])",
           "title": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80" },
           "sub": { ".validate": "newData.isString() && newData.val().length <= 160" },
@@ -42,7 +42,7 @@
         ".read": true,
         ".indexOn": ["date"],
         "$id": {
-          ".write": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || root.child('rmsweb/roles/' + auth.uid).val() === 'editor')",
+          ".write": "auth != null && ((auth.token.email === 'admin@rms.com' || root.child('rmsweb/roles/' + auth.uid).val() === 'admin') || root.child('rmsweb/roles/' + auth.uid).val() === 'editor')",
           ".validate": "newData.hasChildren(['title', 'cat', 'date'])",
           "title": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120" },
           "cat": { ".validate": "newData.val() === 'news' || newData.val() === 'notice' || newData.val() === 'event'" },
@@ -59,9 +59,9 @@
       },
 
       "drafts": {
-        ".read": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || root.child('rmsweb/roles/' + auth.uid).val() === 'editor')",
+        ".read": "auth != null && ((auth.token.email === 'admin@rms.com' || root.child('rmsweb/roles/' + auth.uid).val() === 'admin') || root.child('rmsweb/roles/' + auth.uid).val() === 'editor')",
         "$id": {
-          ".write": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || root.child('rmsweb/roles/' + auth.uid).val() === 'editor')",
+          ".write": "auth != null && ((auth.token.email === 'admin@rms.com' || root.child('rmsweb/roles/' + auth.uid).val() === 'admin') || root.child('rmsweb/roles/' + auth.uid).val() === 'editor')",
           ".validate": "newData.hasChildren(['title', 'cat', 'date'])",
           "title": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120" },
           "cat": { ".validate": "newData.val() === 'news' || newData.val() === 'notice' || newData.val() === 'event'" },
@@ -80,7 +80,7 @@
       "products": {
         ".read": true,
         "$id": {
-          ".write": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || root.child('rmsweb/roles/' + auth.uid).val() === 'editor')",
+          ".write": "auth != null && ((auth.token.email === 'admin@rms.com' || root.child('rmsweb/roles/' + auth.uid).val() === 'admin') || root.child('rmsweb/roles/' + auth.uid).val() === 'editor')",
           ".validate": "newData.hasChildren(['name'])",
           "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
           "tag": { ".validate": "newData.isString() && newData.val().length <= 20" },
@@ -97,7 +97,7 @@
       },
 
       "users": {
-        ".read": "auth != null && root.child('rmsweb/roles/' + auth.uid).val() === 'admin'",
+        ".read": "auth != null && (auth.token.email === 'admin@rms.com' || root.child('rmsweb/roles/' + auth.uid).val() === 'admin')",
         "$uid": {
           ".read": "auth != null && auth.uid === $uid",
           ".write": "auth != null && auth.uid === $uid",
@@ -110,10 +110,10 @@
       },
 
       "roles": {
-        ".read": "auth != null && root.child('rmsweb/roles/' + auth.uid).val() === 'admin'",
+        ".read": "auth != null && (auth.token.email === 'admin@rms.com' || root.child('rmsweb/roles/' + auth.uid).val() === 'admin')",
         "$uid": {
           ".read": "auth != null && auth.uid === $uid",
-          ".write": "auth != null && root.child('rmsweb/roles/' + auth.uid).val() === 'admin' && auth.uid !== $uid",
+          ".write": "auth != null && (auth.token.email === 'admin@rms.com' || root.child('rmsweb/roles/' + auth.uid).val() === 'admin') && auth.uid !== $uid",
           ".validate": "newData.val() === 'admin' || newData.val() === 'editor'"
         }
       },
@@ -134,9 +134,9 @@
       },
 
       "messages": {
-        ".read": "auth != null && root.child('rmsweb/roles/' + auth.uid).val() === 'admin'",
+        ".read": "auth != null && (auth.token.email === 'admin@rms.com' || root.child('rmsweb/roles/' + auth.uid).val() === 'admin')",
         "$id": {
-          ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || root.child('rmsweb/roles/' + auth.uid).val() === 'admin')",
+          ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || (auth.token.email === 'admin@rms.com' || root.child('rmsweb/roles/' + auth.uid).val() === 'admin'))",
           ".validate": "newData.hasChildren(['uid', 'username', 'name', 'topic', 'text', 'createdAt'])",
           "uid": { ".validate": "newData.isString() && (newData.val() === auth.uid || newData.val() === data.val())" },
           "username": { ".validate": "newData.isString() && (auth.token.email === newData.val() + '@rms.com' || newData.val() === data.val())" },
@@ -145,7 +145,7 @@
           "reply": { ".validate": "newData.isString() && newData.val().length <= 80" },
           "text": { ".validate": "newData.isString() && newData.val().length >= 5 && newData.val().length <= 2000" },
           "createdAt": { ".validate": "newData.isNumber() && (!data.exists() || newData.val() === data.val())" },
-          "read": { ".validate": "newData.isBoolean() && (!data.exists() || root.child('rmsweb/roles/' + auth.uid).val() === 'admin') && (data.exists() || newData.val() === false)" },
+          "read": { ".validate": "newData.isBoolean() && (!data.exists() || (auth.token.email === 'admin@rms.com' || root.child('rmsweb/roles/' + auth.uid).val() === 'admin')) && (data.exists() || newData.val() === false)" },
           "$other": { ".validate": false }
         }
       }
