@@ -1,0 +1,19 @@
+/* 官網貨幣錢包與商城；沿用既有霧面卡片、青藍高光與暗色漸層語彙。 */
+.currency-hero{display:grid;grid-template-columns:1.15fr .85fr;gap:18px;align-items:stretch;margin-bottom:18px}
+.currency-balance{position:relative;overflow:hidden;border-radius:22px;border:1px solid rgba(90,200,250,.24);background:radial-gradient(ellipse at 100% 0,rgba(90,200,250,.16),transparent 52%),linear-gradient(135deg,rgba(19,23,29,.97),rgba(13,15,19,.94));padding:clamp(22px,4vw,34px);box-shadow:0 20px 60px rgba(0,0,0,.24)}
+.currency-balance:after{content:"";position:absolute;width:210px;height:210px;border:1px solid rgba(90,200,250,.12);border-radius:50%;right:-105px;bottom:-135px;box-shadow:0 0 0 20px rgba(90,200,250,.025),0 0 0 40px rgba(90,200,250,.018)}
+.currency-eyebrow{font-size:13px;color:var(--fg3);letter-spacing:.1em;text-transform:uppercase}
+.currency-number{font-size:clamp(38px,7vw,58px);font-weight:750;letter-spacing:-.04em;line-height:1.1;margin:9px 0 8px;color:#f3fbff}
+.currency-number small{font-size:18px;letter-spacing:0;color:var(--a1);font-weight:600}
+.currency-sub{font-size:14px;color:var(--fg2)}
+.currency-point-box{display:grid;gap:14px;padding:22px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
+.currency-stat{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:12px}.currency-stat:last-child{border-bottom:0;padding-bottom:0}.currency-stat span{color:var(--fg3);font-size:14px}.currency-stat b{font-size:18px}
+.currency-exchange{display:grid;grid-template-columns:minmax(100px,1fr) auto;gap:12px;align-items:end;margin-top:18px}.currency-exchange .field{margin:0}.currency-exchange .hint{grid-column:1/-1;margin-top:-4px}
+.currency-products{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:18px 0 28px}
+.currency-product{position:relative;border-radius:18px;border:1px solid var(--line);background:linear-gradient(145deg,rgba(25,28,33,.96),rgba(15,17,21,.98));padding:20px;display:flex;flex-direction:column;gap:10px;min-height:220px;transition:transform .25s var(--ease),border-color .25s,box-shadow .25s}
+.currency-product:hover{transform:translateY(-3px);border-color:rgba(90,200,250,.38);box-shadow:0 18px 38px rgba(0,0,0,.22)}
+.currency-product h3{font-size:19px}.currency-product p{color:var(--fg2);font-size:14px;min-height:38px}.currency-product .product-price{display:flex;align-items:baseline;gap:7px;margin-top:auto;padding-top:8px}.currency-product .product-price b{font-size:24px}.currency-product .product-price span{color:var(--fg3);font-size:13px}.currency-product .btn{align-self:flex-start;margin-top:6px}
+.currency-ledger{margin-top:28px}.currency-ledger .tbl td{font-size:14px}.currency-positive{color:var(--ok)}.currency-negative{color:var(--bad)}
+.currency-admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.currency-offer-editor{display:grid;gap:12px}.currency-offer-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.02)}.currency-offer-row .wide{grid-column:1/-1}.currency-offer-row .field{margin:0}.currency-offer-row .row{grid-column:1/-1;justify-content:space-between}
+.currency-ledger-type{display:inline-flex;padding:4px 8px;border-radius:999px;background:rgba(90,200,250,.09);color:var(--a1);font-size:12px;white-space:nowrap}
+@media(max-width:760px){.currency-hero{grid-template-columns:1fr}.currency-admin-grid{grid-template-columns:1fr}.currency-exchange{grid-template-columns:1fr}.currency-exchange .hint{grid-column:1}.currency-offer-row{grid-template-columns:1fr}.currency-offer-row .wide,.currency-offer-row .row{grid-column:1}}

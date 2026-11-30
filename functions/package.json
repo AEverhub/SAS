@@ -1,0 +1,16 @@
+{
+  "name": "rms-shared-ledger-functions",
+  "private": true,
+  "main": "index.js",
+  "engines": {
+    "node": "20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "lint": "node --check index.js && node --check points-bank-core.js && node --check currency-core.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.5.0",
+    "firebase-functions": "^6.4.0"
+  }
+}

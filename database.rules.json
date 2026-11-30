@@ -1,5 +1,11 @@
 {
   "rules": {
+    "system_data": {
+      "pointsBank": {
+        ".read": false,
+        ".write": false
+      }
+    },
     "rmsweb": {
       "site": {
         ".read": true,

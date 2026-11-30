@@ -1,6 +1,7 @@
 // Firebase 連線、帳號與資料存取
 import * as F from '../../vendor/firebase.js';
 import { FIREBASE_CONFIG, AUTH_SUFFIX, ROOT, ANALYTICS } from './config.js';
+import { makeCurrencyApi } from './currency-api.js';
 
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const qs = new URLSearchParams(location.search);
@@ -10,6 +11,7 @@ export const EMU = LOCAL && emuFlag;
 
 export const app = F.initializeApp(FIREBASE_CONFIG);
 export const auth = F.getAuth(app);
+export const currencyAction = makeCurrencyApi(auth);
 export const db = F.getDatabase(app);
 if (EMU) {
   F.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });

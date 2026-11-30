@@ -1,6 +1,7 @@
 import { boot, $, $$, icon, toast, busy, fmtDate, confirmDlg, promptDlg, ROLE } from '../ui.js';
 import { esc } from '../md.js';
 import { whenUser, onUser, getVal, setVal, updVal, delVal, errText, changePassword, deleteAccount, auth, F, refreshUser } from '../fb.js';
+import { renderCurrencyMember } from '../currency-member.js';
 
 boot();
 let me = null;
@@ -35,6 +36,7 @@ const PANES = {
       if (b.dataset.a === 'del' && await confirmDlg('刪除設計', `確定要刪除「${r.name}」嗎？刪除後無法復原。`, '刪除', true)) { try { await delVal(`racks/${me.uid}/${id}`); toast('已刪除'); PANES.racks(); } catch (x) { toast(errText(x), 'bad'); } }
     };
   },
+  currency: () => renderCurrencyMember(),
   profile() {
     const created = me.profile?.createdAt;
     pane().innerHTML = `<div class="ph"><div><h2>${icon('user')}個人資料</h2></div></div><form class="card" id="pf" style="max-width:560px">

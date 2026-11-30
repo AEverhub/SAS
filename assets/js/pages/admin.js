@@ -3,6 +3,7 @@ import { esc, md, safeUrl, plain } from '../md.js';
 import { whenUser, onUser, getVal, setVal, updVal, delVal, newKey, now, errText, F, db, r, isSystemAdmin } from '../fb.js';
 import { DEFAULTS, CATS, list } from '../data.js';
 import { ART_KEYS } from '../art.js';
+import { renderCurrencyAdmin } from './currency-admin.js';
 
 boot();
 let me = null;
@@ -16,7 +17,7 @@ async function start() {
   onUser(u => { if (!u) location.replace('login.html?next=admin.html'); });
   try { seeded = !!(await getVal('site')); } catch {}
   const T = [['home', 'gauge', '總覽'], ['news', 'news', '最新消息'], ['products', 'box', '產品與技術']];
-  if (me.admin) T.push(['sep'], ['banners', 'image', '首頁輪播'], ['site', 'settings', '網站設定'], ['messages', 'inbox', '聯絡訊息'], ['users', 'users', '帳號與權限']);
+  if (me.admin) T.push(['sep'], ['banners', 'image', '首頁輪播'], ['site', 'settings', '網站設定'], ['messages', 'inbox', '聯絡訊息'], ['users', 'users', '帳號與權限'], ['currency', 'sparkles', '貨幣商城']);
   $('#side').innerHTML = T.map(([k, i, t]) => k === 'sep' ? '<div class="sep"></div>' : `<button role="tab" data-t="${k}">${icon(i)}${t}<span class="cnt" id="c-${k}"></span></button>`).join('');
   const show = (t) => { $$('#side button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === t)); history.replaceState(null, '', '#' + t); P[t](); scrollTo({ top: 0, behavior: 'smooth' }); };
   $$('#side button').forEach(b => b.onclick = () => show(b.dataset.t));
@@ -221,7 +222,8 @@ const P = {
       try { await (v === 'member' ? delVal('roles/' + id) : setVal('roles/' + id, v)); u.role = v; toast(`已將 ${u.username} 設為${ROLE[v]}`); }
       catch (x) { s.value = u.role; fail(x); }
     };
-  }
+  },
+  currency: () => renderCurrencyAdmin()
 };
 
 // ---------- 編輯表單 ----------
