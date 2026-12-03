@@ -1,5 +1,5 @@
 // 網站內容：資料庫優先，資料庫還沒建立時使用預設內容
-import { getVal } from './fb.js';
+import { REST_BASE, ROOT } from './config.js';
 
 const D0 = Date.UTC(2026, 10, 30, 4);
 export const DEFAULTS = {
@@ -28,16 +28,25 @@ export const DEFAULTS = {
 export const CATS = { notice: '公告', news: '消息', event: '活動' };
 
 let cache;
-// 讀取全站內容；site 節點不存在代表資料庫尚未初始化，整包使用預設值
+const withT = (p, ms) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(new Error('timeout')), ms))]);
+// 公開內容用 REST 一次讀取（不開長連線）；失敗時改用每日自動產生的快照 data/content.json；再失敗用內建預設
+async function rest(k) {
+  const r = await withT(fetch(`${REST_BASE}/${ROOT}/${k}.json`, { cache: 'no-store' }), 7000);
+  if (!r.ok) throw new Error('http ' + r.status);
+  return r.json();
+}
+const live = (o, now = Date.now()) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => (!v.date || v.date <= now) && (!v.expireAt || v.expireAt > now)));
+function shape(site, news, products, banners, src) {
+  if (!site) return { ...structuredClone(DEFAULTS), seeded: false, src };
+  return { site: { ...DEFAULTS.site, ...site, contact: { ...DEFAULTS.site.contact, ...(site.contact || {}) } }, news: live(news), products: products || {}, banners: banners || {}, seeded: true, src };
+}
 export async function loadContent() {
   if (cache) return cache;
   cache = (async () => {
-    try {
-      const [site, news, products, banners] = await Promise.all(['site', 'news', 'products', 'banners'].map(k => getVal(k)));
-      if (!site) return { ...structuredClone(DEFAULTS), seeded: false };
-      return { site: { ...DEFAULTS.site, ...site, contact: { ...DEFAULTS.site.contact, ...(site.contact || {}) } }, news: news || {}, products: products || {}, banners: banners || {}, seeded: true };
-    } catch (e) {
-      return { ...structuredClone(DEFAULTS), seeded: false, offline: true };
+    try { const [a, b, c, d] = await Promise.all(['site', 'news', 'products', 'banners'].map(rest)); return shape(a, b, c, d, 'live'); }
+    catch (e) {
+      try { const j = await withT(fetch(new URL('data/content.json', document.baseURI)).then(r => r.ok ? r.json() : Promise.reject()), 5000); return shape(j.site, j.news, j.products, j.banners, 'snapshot'); }
+      catch { return { ...structuredClone(DEFAULTS), seeded: false, offline: true, src: 'default' }; }
     }
   })();
   return cache;

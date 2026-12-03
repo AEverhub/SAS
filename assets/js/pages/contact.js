@@ -1,6 +1,6 @@
 import { boot, $, icon, toast, busy, initReveal } from '../ui.js';
 import { esc } from '../md.js';
-import { onUser, setVal, newKey, now, errText } from '../fb.js';
+import { onUser, sendMessage, now, errText } from '../fb.js';
 
 const c = await boot();
 const C = c.site.contact || {};
@@ -26,10 +26,10 @@ f.onsubmit = async (e) => {
   if (Date.now() - last < 60000) { err.textContent = '剛送出過留言，請一分鐘後再試'; return; }
   const btn = f.querySelector('button[type=submit]'); busy(btn, true);
   try {
-    await setVal('messages/' + newKey('messages'), { uid: me.uid, username: me.username, name: me.name, topic: f.topic.value, reply: f.reply.value.trim().slice(0, 80), text: text.slice(0, 2000), createdAt: now(), read: false });
+    await sendMessage(me.uid, { uid: me.uid, username: me.username, name: me.name, topic: f.topic.value, reply: f.reply.value.trim().slice(0, 80), text: text.slice(0, 2000), createdAt: now(), read: false });
     try { localStorage.setItem('rms-msg-t', Date.now()); } catch {}
     f.text.value = ''; f.reply.value = ''; f.text.oninput();
     toast('留言已送出，謝謝你！');
-  } catch (x) { err.textContent = errText(x); }
+  } catch (x) { err.textContent = /權限/.test(errText(x)) ? '剛送出過留言，請一分鐘後再試' : errText(x); }
   busy(btn, false);
 };

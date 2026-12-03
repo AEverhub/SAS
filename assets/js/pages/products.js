@@ -5,7 +5,9 @@ import { art } from '../art.js';
 
 const c = await boot();
 const ps = prodSorted(c.products);
-const id = new URLSearchParams(location.search).get('id');
+const id = new URLSearchParams(location.search).get('id') || document.body.dataset.id;
+// Google 標準網址指向預渲染的靜態頁
+if (id && /^[A-Za-z0-9_-]+$/.test(id)) document.querySelector('link[rel=canonical]')?.setAttribute('href', `https://vrms.cloud/products/${id}/`);
 const media = (p) => { const img = safeUrl(p.img, true); return img ? `<img src="${esc(img)}" alt="" loading="lazy">` : art(p.icon); };
 
 if (id) {

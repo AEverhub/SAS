@@ -1,5 +1,6 @@
 // 全站共用：導覽、帳號選單、動畫、提示、對話框
-import { onUser, logout, errText } from './fb.js';
+import { onUser, logout, errText, startAnalytics, updVal, now, refreshUser } from './fb.js';
+import { TERMS_VER } from './config.js';
 import { esc } from './md.js';
 import { loadContent } from './data.js';
 
@@ -54,7 +55,16 @@ function initNav() {
   $$('.nlinks a').forEach((a, i) => { a.parentElement.style.transitionDelay = (i * 40) + 'ms'; a.onclick = () => document.body.classList.remove('nav-open'); });
   addEventListener('keydown', e => { if (e.key === 'Escape') { document.body.classList.remove('nav-open'); $('.menu.open')?.classList.remove('open'); } });
   const box = $('#acct'); if (!box) return;
+  let asked = false;
   onUser(u => {
+    // 條款或隱私權政策改版：登入的會員要重新確認一次
+    if (u && u.profile && u.profile.consentVer !== TERMS_VER && !asked && !document.body.dataset.noconsent) {
+      asked = true;
+      confirmDlg('條款已更新', '我們更新了服務條款與隱私權政策。請先閱讀（頁尾連結），同意後繼續使用 RMS 帳號；不同意會登出，你也可以到會員中心刪除帳號。', '我同意').then(async ok => {
+        if (ok) { try { await updVal('users/' + u.uid, { consentVer: TERMS_VER, consentAt: now() }); await refreshUser(); toast('謝謝，已記錄你的同意'); } catch (e) { toast(errText(e), 'bad'); } }
+        else { await logout(); toast('已登出'); }
+      });
+    }
     if (!u) { box.innerHTML = `<a class="acct-btn" href="login.html">${icon('user')}<span class="nm">登入</span></a>`; return; }
     box.innerHTML = `<button class="acct-btn" aria-haspopup="true" aria-expanded="false"><span class="avatar">${esc((u.name || u.username)[0]?.toUpperCase() || 'R')}</span><span class="nm">${esc(u.name)}</span></button>
       <div class="menu" role="menu"><div class="who"><b>${esc(u.name)}</b><span>帳號 ${esc(u.username)}　${ROLE[u.role]}</span></div>
@@ -141,7 +151,28 @@ function fillFooter(site) {
   const n = $('#footNote'); if (n && site.footerNote) n.textContent = site.footerNote;
 }
 
+// 分析同意橫幅：沒選過就顯示；選「同意」才啟用 Google Analytics
+function consent(force) {
+  let v = null; try { v = localStorage.getItem('rms-consent'); } catch {}
+  if (v && !force) return;
+  document.querySelector('.consent')?.remove();
+  const el = document.createElement('div');
+  el.className = 'consent'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '分析設定');
+  el.innerHTML = `<p><b>幫助我們把網站做得更好</b>我們想用 Google Analytics 了解哪些頁面最常被看（不含你的帳號資料，資料會傳到 Google 在美國的伺服器）。你同意後才會啟用，隨時可以在頁尾「分析設定」更改。<a href="privacy.html">隱私權政策</a></p>
+    <div class="row"><button class="btn ghost sm" data-c="no">不同意</button><button class="btn pri sm" data-c="yes">同意</button></div>`;
+  document.body.append(el);
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-c]'); if (!b) return;
+    const was = v; try { localStorage.setItem('rms-consent', b.dataset.c); } catch {}
+    el.remove();
+    if (b.dataset.c === 'yes') { startAnalytics(); toast('已啟用分析，謝謝你'); }
+    else { toast('已關閉分析'); if (was === 'yes') setTimeout(() => location.reload(), 800); }
+  });
+}
+
 export async function boot() {
+  consent();
+  document.addEventListener('click', e => { if (e.target.closest('[data-consent]')) consent(true); });
   document.documentElement.classList.remove('no-js');
   initNav(); initReveal(); spotlight();
   $$('#year').forEach(e => e.textContent = new Date().getFullYear());

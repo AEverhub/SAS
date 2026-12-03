@@ -5,7 +5,9 @@ import { newsRow } from '../blocks.js';
 
 const c = await boot();
 const all = newsSorted(c.news);
-const id = new URLSearchParams(location.search).get('id');
+const id = new URLSearchParams(location.search).get('id') || document.body.dataset.id;
+// Google 標準網址指向預渲染的靜態頁
+if (id && /^[A-Za-z0-9_-]+$/.test(id)) document.querySelector('link[rel=canonical]')?.setAttribute('href', `https://vrms.cloud/news/${id}/`);
 
 if (id) {
   $('#listView').hidden = true; $('#detail').hidden = false;

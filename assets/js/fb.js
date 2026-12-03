@@ -1,7 +1,6 @@
 // Firebase 連線、帳號與資料存取
 import * as F from '../../vendor/firebase.js';
-import { FIREBASE_CONFIG, AUTH_SUFFIX, ROOT, ANALYTICS } from './config.js';
-import { makeCurrencyApi } from './currency-api.js';
+import { FIREBASE_CONFIG, AUTH_SUFFIX, ROOT, ANALYTICS, TERMS_VER } from './config.js';
 
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const qs = new URLSearchParams(location.search);
@@ -12,19 +11,20 @@ export const EMU = LOCAL && emuFlag;
 export const app = F.initializeApp(FIREBASE_CONFIG);
 export const auth = F.getAuth(app);
 export const db = F.getDatabase(app);
-export const currencyAction = makeCurrencyApi(auth);
 if (EMU) {
   F.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
   F.connectDatabaseEmulator(db, '127.0.0.1', 9000);
 }
-if (ANALYTICS && !LOCAL) F.isSupported().then(ok => ok && F.getAnalytics(app)).catch(() => {});
+// Google Analytics：訪客按下同意後才啟用（同意橫幅在 ui.js）
+let gaOn = false;
+export function startAnalytics() { if (gaOn || !ANALYTICS || LOCAL) return; gaOn = true; F.isSupported().then(ok => ok && F.getAnalytics(app)).catch(() => {}); }
+try { if (localStorage.getItem('rms-consent') === 'yes') startAnalytics(); } catch {}
 
 export { F };
 export const r = (p) => F.ref(db, ROOT + (p ? '/' + p : ''));
 export const USER_RE = /^[a-z0-9_]{3,20}$/;
 export const toEmail = (u) => String(u).trim().toLowerCase() + AUTH_SUFFIX;
 export const fromEmail = (e) => String(e || '').replace(AUTH_SUFFIX, '');
-export const isSystemAdmin = (user) => String(user?.email || user?.u?.email || '').trim().toLowerCase() === 'admin@rms.com';
 
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 export async function getVal(p, ms = 8000) {
@@ -51,10 +51,8 @@ export async function refreshUser() {
     profile = { username, name: u.displayName || username, createdAt: Date.now() };
     try { await setVal('users/' + u.uid, { username, name: profile.name, createdAt: now() }); } catch {}
   }
-  const systemAdmin = isSystemAdmin(u);
-  const effectiveRole = systemAdmin ? 'admin' : (role || 'member');
-  cur = { u, uid: u.uid, username, name: profile?.name || u.displayName || username, role: effectiveRole,
-    staff: effectiveRole === 'admin' || effectiveRole === 'editor', admin: effectiveRole === 'admin', profile };
+  cur = { u, uid: u.uid, username, name: profile?.name || u.displayName || username, role: role || 'member',
+    staff: role === 'admin' || role === 'editor', admin: role === 'admin', profile };
   subs.forEach(f => f(cur));
   return cur;
 }
@@ -82,13 +80,13 @@ export async function login(username, pw, remember) {
   await F.signInWithEmailAndPassword(auth, toEmail(username), pw);
   return refreshUser();
 }
-export async function register(username, name, pw) {
+export async function register(username, name, pw, { guardian = false } = {}) {
   await F.setPersistence(auth, F.browserLocalPersistence);
   registering = true;   // 避免登入狀態監聽同時搶先建立個人資料
   try {
     const cred = await F.createUserWithEmailAndPassword(auth, toEmail(username), pw);
     try { await F.updateProfile(cred.user, { displayName: name }); } catch {}
-    await setVal('users/' + cred.user.uid, { username: username.toLowerCase(), name, createdAt: now() });
+    await setVal('users/' + cred.user.uid, { username: username.toLowerCase(), name, createdAt: now(), consentVer: TERMS_VER, consentAt: now(), guardian: !!guardian });
   } finally { registering = false; }
   return refreshUser();
 }
@@ -102,6 +100,19 @@ export async function deleteAccount(pw) {
   await reauth(pw);
   const uid = auth.currentUser.uid;
   try { await delVal('racks/' + uid); } catch {}
+  try { await delVal('limits/' + uid); } catch {}
   try { await delVal('users/' + uid); } catch {}
   await F.deleteUser(auth.currentUser);
+}
+
+// 留言：留言與「最後留言時間」一起寫入，資料庫規則強制每人 60 秒一則
+export async function sendMessage(uid, msg) {
+  const k = newKey('messages');
+  await F.update(r(''), { ['messages/' + k]: msg, ['limits/' + uid + '/msg']: now() });
+}
+// 個資法第 3 條：當事人可查閱、取得自己的資料副本
+export async function exportMyData() {
+  const uid = auth.currentUser.uid;
+  const [profile, role, racks] = await Promise.all([getVal('users/' + uid), getVal('roles/' + uid), getVal('racks/' + uid)]);
+  return { exportedAt: new Date().toISOString(), account: { username: fromEmail(auth.currentUser.email), uid, createdAt: profile?.createdAt }, profile, role: role || 'member', rackDesigns: racks || {} };
 }

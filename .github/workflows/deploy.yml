@@ -1,0 +1,53 @@
+# RMS智慧科技官網：自動預渲染並部署到 GitHub Pages
+# 觸發：推送到 main、每天台灣時間凌晨 3:17、或在 Actions 頁面手動執行
+name: 部署官網
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 19 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 預渲染消息與產品頁、sitemap、RSS
+        run: node tools/prerender.mjs
+      - uses: actions/configure-pages@v5
+      - name: 組裝公開網站檔案（排除內部資料）
+        run: |
+          rm -rf _site
+          mkdir -p _site
+          python3 - <<'PY'
+          from pathlib import Path
+          from shutil import copy2, copytree
+          source, target = Path('.'), Path('_site')
+          excluded = {'.git', '.github', '_site', 'legal', '建置說明.md', 'database.rules.json'}
+          for item in source.iterdir():
+              if item.name in excluded:
+                  continue
+              destination = target / item.name
+              if item.is_dir():
+                  copytree(item, destination, dirs_exist_ok=True)
+              elif item.is_file():
+                  copy2(item, destination)
+          PY
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v5

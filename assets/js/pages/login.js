@@ -53,7 +53,7 @@ fR.onsubmit = async (e) => {
   if (p !== fR.p2.value) return fail(fR, err, '兩次輸入的密碼不一樣', fR.p2);
   if (!fR.agree.checked) return fail(fR, err, '請先閱讀並同意服務條款與隱私權政策');
   const btn = fR.querySelector('.btn'); busy(btn, true); justDone = true;
-  try { await register(u, n, p); toast('RMS 帳號建立完成'); setTimeout(() => location.replace(next), 700); }
+  try { await register(u, n, p, { guardian: fR.minor.checked }); toast('RMS 帳號建立完成'); setTimeout(() => location.replace(next), 700); }
   catch (x) { justDone = false; busy(btn, false); fail(fR, err, errText(x), /已被使用/.test(errText(x)) ? fR.u : null); }
 };
 

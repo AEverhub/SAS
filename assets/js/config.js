@@ -11,7 +11,7 @@ export const FIREBASE_CONFIG = {
 };
 
 // 站內帳號會在背後自動接上這個後綴變成 Email，畫面上永遠不顯示
-export const AUTH_SUFFIX = "@rms.com";
+export const AUTH_SUFFIX = "@id.vrms.cloud";   // vrms.cloud 底下的子網域，DNS 設為不收信（見建置說明）
 
 // 官網資料放在資料庫的這個節點底下，不會動到測驗系統的資料
 export const ROOT = "rmsweb";
@@ -20,3 +20,12 @@ export const SITE_NAME = "RMS智慧科技";
 
 // 是否啟用 Google Analytics（使用 measurementId）
 export const ANALYTICS = true;
+
+// 正式網址（分享預覽圖、Google 標準網址、sitemap 用）
+export const SITE_URL = "https://vrms.cloud";
+
+// 公開內容改用 REST 讀取（一次性 HTTP，不佔即時資料庫 100 條同時連線上限）
+export const REST_BASE = FIREBASE_CONFIG.databaseURL;
+
+// 條款與隱私權政策版本（改條款時更新，註冊會記錄同意的版本）
+export const TERMS_VER = "2026-12-03";

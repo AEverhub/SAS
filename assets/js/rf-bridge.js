@@ -35,10 +35,11 @@ const rid = new URLSearchParams(location.search).get('rid');
 let me = null, rec = null;
 
 // 從會員中心開啟自己的設計時，把「別人分享的設計」改成正確說法
-new MutationObserver(() => {
+const fixShareText = () => {
   const b = document.querySelector('#shareBar.info b');
   if (b && rec && !b.dataset.rms) { b.dataset.rms = 1; b.textContent = `這是你存在 RMS 帳號的設計「${rec.name}」`; }
-}).observe(document.body, { childList: true, subtree: true });
+};
+new MutationObserver(fixShareText).observe(document.body, { childList: true, subtree: true });
 
 const ready = () => new Promise(res => { const t = setInterval(() => { if (window.__rack && window.__booted) { clearInterval(t); res(); } }, 200); });
 
@@ -51,7 +52,7 @@ onUser(async (u) => {
     $('#lg').onclick = () => location.href = '../login.html?next=' + encodeURIComponent('tools.html?t=rackforge');
     return;
   }
-  if (rid) { try { const v = await getVal(`racks/${u.uid}/${rid}`); if (v) rec = { id: rid, ...v }; } catch {} }
+  if (rid) { try { const v = await getVal(`racks/${u.uid}/${rid}`); if (v) rec = { id: rid, ...v }; } catch {} fixShareText(); }
   notify();
   $('#who').textContent = `${u.name}（${u.username}）`;
   $('#act').innerHTML = rec ? `<button class="pri" id="sv">更新「${esc(rec.name.slice(0, 12))}」</button> <button id="sa">另存新設計</button>` : `<button class="pri" id="sv">存到 RMS 帳號</button>`;
@@ -81,7 +82,12 @@ async function save(overwrite) {
     const name = await ask(overwrite ? rec.name : `機架設計 ${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, overwrite ? '更新雲端設計' : '儲存到 RMS 帳號');
     if (!name) return;
     const summary = `${o.units || '?'}U × ${o.cols || 1} 欄・${(o.modules || []).length} 個模組`.slice(0, 60);
-    const id = overwrite ? rec.id : newKey('racks/' + me.uid);
+    let id = rec?.id;
+    if (!overwrite) {   // 每人 50 個儲存格 s0–s49（資料庫規則強制上限）
+      const used = Object.keys((await getVal('racks/' + me.uid)) || {});
+      id = Array.from({ length: 50 }, (_, i) => 's' + i).find(k => !used.includes(k));
+      if (!id) throw new Error('雲端最多存 50 個設計，請先到會員中心刪除舊的設計');
+    }
     await setVal(`racks/${me.uid}/${id}`, { name, cfg, summary, updatedAt: now() });
     rec = { id, name, cfg, summary };
     if (!overwrite) {
