@@ -23,7 +23,13 @@ try { if (localStorage.getItem('rms-consent') === 'yes') startAnalytics(); } cat
 export { F };
 export const r = (p) => F.ref(db, ROOT + (p ? '/' + p : ''));
 export const USER_RE = /^[a-z0-9_]{3,20}$/;
-export const toEmail = (u) => String(u).trim().toLowerCase() + AUTH_SUFFIX;
+// 接受 ARN 舊輸入格式；這只把官網登入輸入別名轉回既有官網 Auth 身分，不會合併兩個 Firebase 帳號。
+export const toEmail = (u) => {
+  const input = String(u || '').trim().toLowerCase();
+  if (!input) return '';
+  if (input.endsWith('@rms.com')) return input.slice(0, -'@rms.com'.length) + AUTH_SUFFIX;
+  return input + AUTH_SUFFIX;
+};
 export const fromEmail = (e) => String(e || '').replace(AUTH_SUFFIX, '');
 
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);

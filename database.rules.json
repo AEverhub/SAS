@@ -59,18 +59,18 @@
             ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80"
           },
           "sub": {
-            ".validate": "newData.isString() && newData.val().length <= 160"
-          },
-          "img": {
-            ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val() === '' || newData.val().beginsWith('https://'))"
-          },
-          "link": {
-            ".validate": "newData.isString() && newData.val().length <= 500 && !newData.val().matches(/^\\s*(javascript|data|vbscript):/i)"
-          },
-          "linkText": {
-            ".validate": "newData.isString() && newData.val().length <= 20"
-          },
-          "order": {
+          ".validate": "newData.isString() && newData.val().length <= 160"
+        },
+        "img": {
+          ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val() === '' || newData.val().beginsWith('https://'))"
+        },
+        "link": {
+          ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val() === '' || newData.val().matches(/^https?:\\/\\//i) || (!newData.val().beginsWith('//') && !newData.val().matches(/^[a-z]+:/i) && newData.val().matches(/^[A-Za-z0-9_.~!$&'()*+,;=@%\\/?#-]+$/)))"
+        },
+        "linkText": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "order": {
             ".validate": "newData.isNumber()"
           },
           "$other": {
@@ -176,29 +176,29 @@
             ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
           },
           "tag": {
-            ".validate": "newData.isString() && newData.val().length <= 20"
-          },
-          "icon": {
-            ".validate": "newData.isString() && newData.val().length <= 20"
-          },
-          "order": {
-            ".validate": "newData.isNumber()"
-          },
-          "summary": {
-            ".validate": "newData.isString() && newData.val().length <= 200"
-          },
-          "body": {
-            ".validate": "newData.isString() && newData.val().length <= 20000"
-          },
-          "img": {
-            ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val() === '' || newData.val().beginsWith('https://'))"
-          },
-          "link": {
-            ".validate": "newData.isString() && newData.val().length <= 500 && !newData.val().matches(/^\\s*(javascript|data|vbscript):/i)"
-          },
-          "linkText": {
-            ".validate": "newData.isString() && newData.val().length <= 20"
-          },
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "icon": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "order": {
+          ".validate": "newData.isNumber()"
+        },
+        "summary": {
+          ".validate": "newData.isString() && newData.val().length <= 200"
+        },
+        "body": {
+          ".validate": "newData.isString() && newData.val().length <= 20000"
+        },
+        "img": {
+          ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val() === '' || newData.val().beginsWith('https://'))"
+        },
+        "link": {
+          ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val() === '' || newData.val().matches(/^https?:\\/\\//i) || (!newData.val().beginsWith('//') && !newData.val().matches(/^[a-z]+:/i) && newData.val().matches(/^[A-Za-z0-9_.~!$&'()*+,;=@%\\/?#-]+$/)))"
+        },
+        "linkText": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
           "updatedAt": {
             ".validate": "newData.isNumber()"
           },
