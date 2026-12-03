@@ -1,5 +1,5 @@
 // 全站共用：導覽、帳號選單、動畫、提示、對話框
-import { onUser, logout, errText, startAnalytics, updVal, now, refreshUser } from './fb.js';
+import { onUser, logout, errText, startAnalytics, updVal, now, refreshUser, listMail, getVal } from './fb.js';
 import { TERMS_VER } from './config.js';
 import { esc } from './md.js';
 import { loadContent } from './data.js';
@@ -49,6 +49,33 @@ export function safeNext(n, def = 'member.html') {
   return /^[a-z0-9_\-./#?=&%]+$/i.test(n) ? n.replace(/^\/+/, '') : def;
 }
 
+// 頁首信箱未讀數：每次載入頁面只讀一次（信箱頁讀信後會用 setUnread 同步更新）
+let unread = null, walletBal = null, loadedFor = null;
+export function setUnread(n) {
+  unread = n;
+  const b = $('#mailBtn'); if (!b) return;
+  const m = $('.mb', b); m.textContent = n > 99 ? '99+' : n; m.hidden = !n;
+  b.setAttribute('aria-label', `站內信箱，${n} 封未讀`);
+}
+export function setBal(n) { walletBal = n; paintBal(); }
+const paintBal = () => { const e = $('#menuBal'); if (e) e.textContent = walletBal == null ? '—' : walletBal; };
+function loadHeadData(u) {
+  if (loadedFor === u.uid) { if (unread != null) setUnread(unread); paintBal(); return; }
+  loadedFor = u.uid;
+  listMail().then(L => setUnread(L.filter(x => x.box === 'in' && !x.read).length)).catch(() => {});
+  getVal('coins/' + u.uid).then(c => { walletBal = c?.bal || 0; paintBal(); }).catch(() => {});
+  // 管理員：未讀客服／檢舉訊息提醒（條款承諾未成年相關檢舉 24 小時內處理）
+  if (u.admin) getVal('messages').then(o => {
+    const L = Object.values(o || {}).filter(x => !x.read), rep = L.filter(x => x.topic === '檢舉').length;
+    const a = $('#adminLink'); if (!L.length || !a) return;
+    a.href = 'admin.html#messages';
+    a.insertAdjacentHTML('beforeend', `<span class="badge admin" style="margin-left:auto">${L.length > 99 ? '99+' : L.length} 則未讀</span>`);
+    $('.acct-btn')?.classList.add('has-alert');
+    let shown = false; try { shown = sessionStorage.getItem('rms-admin-alert') === '1'; sessionStorage.setItem('rms-admin-alert', '1'); } catch {}
+    if (!shown) toast(rep ? `有 ${rep} 則檢舉待處理（共 ${L.length} 則未讀客服訊息），請盡快到後台處理` : `有 ${L.length} 則未讀客服訊息`, rep ? 'bad' : 'ok', 6000);
+  }).catch(() => {});
+}
+
 function initNav() {
   const b = $('.burger');
   if (b) b.onclick = () => { const on = document.body.classList.toggle('nav-open'); b.setAttribute('aria-expanded', on); };
@@ -65,13 +92,18 @@ function initNav() {
         else { await logout(); toast('已登出'); }
       });
     }
-    if (!u) { box.innerHTML = `<a class="acct-btn" href="login.html">${icon('user')}<span class="nm">登入</span></a>`; return; }
-    box.innerHTML = `<button class="acct-btn" aria-haspopup="true" aria-expanded="false"><span class="avatar">${esc((u.name || u.username)[0]?.toUpperCase() || 'R')}</span><span class="nm">${esc(u.name)}</span></button>
-      <div class="menu" role="menu"><div class="who"><b>${esc(u.name)}</b><span>帳號 ${esc(u.username)}　${ROLE[u.role]}</span></div>
+    if (!u) { unread = walletBal = loadedFor = null; box.innerHTML = `<a class="acct-btn" href="login.html">${icon('user')}<span class="nm">登入</span></a>`; return; }
+    box.innerHTML = `<a class="mailbtn" id="mailBtn" href="mail.html" aria-label="站內信箱" title="站內信箱">${icon('mailbox')}<span class="mb" hidden></span></a>
+      <button class="acct-btn" aria-haspopup="true" aria-expanded="false"><span class="avatar">${esc((u.name || u.username)[0]?.toUpperCase() || 'R')}</span><span class="nm">${esc(u.name)}</span></button>
+      <div class="menu" role="menu"><div class="who"><b>${esc(u.name)}</b><span>帳號 ${esc(u.username)}　${u.sysAdmin ? '系統管理員' : ROLE[u.role]}</span></div>
       <a href="member.html" role="menuitem">${icon('user')}會員中心</a>
-      ${u.staff ? `<a href="admin.html" role="menuitem">${icon('shield')}後台管理</a>` : ''}
+      <a href="member.html#wallet" role="menuitem" class="balrow">${icon('coin')}<span>智慧幣 餘額</span><b id="menuBal">—</b></a>
+      <a href="shop.html" role="menuitem">${icon('shop')}商城</a>
+      <a href="mail.html" role="menuitem">${icon('mailbox')}站內信箱</a>
+      ${u.staff ? `<a href="admin.html" id="adminLink" role="menuitem">${icon('shield')}後台管理</a>` : ''}
       <a href="tools.html?t=rackforge" role="menuitem">${icon('server')}RackForge 機架工具</a>
       <button data-out role="menuitem">${icon('logout')}登出</button></div>`;
+    loadHeadData(u);
     const btn = $('.acct-btn', box), m = $('.menu', box);
     btn.onclick = (e) => { e.stopPropagation(); const on = m.classList.toggle('open'); btn.setAttribute('aria-expanded', on); };
     $('[data-out]', box).onclick = async () => { try { await logout(); toast('已登出'); if (document.body.dataset.auth) setTimeout(() => location.href = 'index.html', 500); } catch (e) { toast(errText(e), 'bad'); } };

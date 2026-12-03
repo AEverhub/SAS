@@ -80,7 +80,7 @@ if (!idx.includes('"Organization"')) {
 }
 
 // sitemap 與 RSS
-const statics = ['', 'about.html', 'products.html', 'news.html', 'tools.html', 'contact.html', 'terms.html', 'privacy.html', 'licenses.html'];
+const statics = ['', 'about.html', 'products.html', 'news.html', 'tools.html', 'shop.html', 'contact.html', 'terms.html', 'privacy.html', 'licenses.html'];
 const urls = [...statics.map(p => [`${SITE}/${p}`, now]), ...live.map(n => [`${SITE}/news/${n.id}/`, n.updatedAt || n.date]), ...prods.map(p => [`${SITE}/products/${p.id}/`, p.updatedAt || now])];
 await out('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([u, t]) => `  <url><loc>${u}</loc><lastmod>${iso(t).slice(0, 10)}</lastmod></url>`).join('\n')}\n</urlset>\n`);
 const x = (s) => esc(s);

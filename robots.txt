@@ -2,6 +2,7 @@ User-agent: *
 Allow: /
 Disallow: /admin.html
 Disallow: /member.html
+Disallow: /mail.html
 Disallow: /login.html
 
 Sitemap: https://vrms.cloud/sitemap.xml

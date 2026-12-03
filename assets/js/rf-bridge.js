@@ -1,5 +1,16 @@
 // RackForge ⇄ RMS 帳號：在機架產生器最上方加一條帳號列，可把設計存到雲端
-import { onUser, getVal, setVal, updVal, newKey, now, errText } from './fb.js';
+import { onUser, getVal, setVal, updVal, newKey, now, errText, whenUser, canUseRackForge } from './fb.js';
+
+// 授權檢查：被嵌在別的頁面（官網工具頁）時，沒有授權就整頁換成說明，防止直接開 iframe 網址使用
+if (window.top !== window) {
+  (async () => {
+    let ok = false;
+    try { await whenUser(); ok = await canUseRackForge(); } catch {}
+    if (ok) return;
+    try { window.stop(); } catch {}
+    document.body.innerHTML = '<div id="rfLock" style="min-height:100vh;display:grid;place-content:center;gap:14px;text-align:center;padding:24px;background:#000;color:#f5f5f7;font:16px/1.6 -apple-system,\'PingFang TC\',\'Noto Sans TC\',\'Microsoft JhengHei\',sans-serif"><b style="font-size:24px">需要授權</b><span style="color:#a8adb4">RackForge 需要授權才能使用。請到官網工具頁，以智慧幣兌換永久授權或月租。</span><a target="_top" href="../tools.html?t=rackforge" style="color:#000;background:linear-gradient(100deg,#5ac8fa,#8e7dff);padding:12px 22px;border-radius:999px;text-decoration:none;justify-self:center">前往取得授權</a></div>';
+  })();
+}
 
 const EMBED = window.top !== window && new URLSearchParams(location.search).has('embed');
 const notify = () => { if (EMBED) try { parent.__rmsToolState?.({ rec: rec && { id: rec.id, name: rec.name } }); } catch {} };

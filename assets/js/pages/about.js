@@ -1,24 +1,20 @@
-import { boot, $ } from '../ui.js';
+import { boot, $, RM } from '../ui.js';
 import { md, esc } from '../md.js';
-import { LogoPlayer, DURATION } from '../brand/player.js';
+import { LogoPlayer } from '../brand/player.js';
 
-// 品牌動畫播放器（含配樂，需使用者點擊才播放）
-const box = $('#bplayer'), big = $('#bpBig'), bp = $('#bpPlay'), bs = $('#bpSound'), prog = $('#bpProg');
-const ico = (b, n, label) => { b.querySelector('use').setAttribute('href', '#i-' + n); b.setAttribute('aria-label', label); };
-let lastT = -1, started = false;
-const pl = new LogoPlayer($('#bpCv'), { maxDpr: 2, onState: (st) => {
-  box.classList.toggle('paused', !st.playing);
-  big.classList.toggle('off', st.playing || (st.t > 0 && !st.ended));
-  big.querySelector('b').textContent = st.ended && started ? '再看一次' : '播放品牌動畫';
-  ico(bp, st.playing ? 'pause' : 'play', st.playing ? '暫停' : '繼續播放');
-  ico(bs, st.muted ? 'mute' : 'volume', st.muted ? '開啟聲音' : '靜音');
+// 品牌動畫：捲到畫面內自動靜音播放一次，停在最後畫面；右下角只有聲音開關（按下從頭有聲播放）
+const box = $('#bplayer'), bs = $('#bpSound');
+const pl = new LogoPlayer($('#bpCv'), { maxDpr: 2, hold: true, onState: (st) => {
+  box.dataset.state = st.ended ? 'ended' : st.playing ? 'playing' : 'idle';
+  bs.setAttribute('aria-pressed', !st.muted);
+  bs.querySelector('use').setAttribute('href', st.muted ? '#i-mute' : '#i-volume');
+  bs.querySelector('span').textContent = st.muted ? '開啟聲音' : '靜音';
+  bs.title = st.muted ? '開啟聲音' : '靜音';
 } });
-pl.t = 8.4; pl.ended = true; pl._draw(); pl._emit();   // 未播放前顯示最後一幕當封面
-(function tick() { if (pl.t !== lastT) { prog.style.width = (started ? Math.min(100, pl.t / DURATION * 100) : 0) + '%'; lastT = pl.t; } requestAnimationFrame(tick); })();
-big.onclick = () => { started = true; pl.play(true); };
-bp.onclick = () => pl.playing ? pl.pause() : pl.resume();
+pl.t = 8.4; pl._draw(); pl._emit();   // 還沒捲到之前先顯示最後一幕當封面
+if (RM) pl.showEnd();
+else new IntersectionObserver((es, io) => { if (es[0].isIntersecting) { io.disconnect(); pl.play(false); } }, { threshold: .5 }).observe(box);
 bs.onclick = () => pl.muted ? pl.unmute() : pl.mute();
-$('#bpReplay').onclick = () => pl.play(true);
 
 const c = await boot();
 const s = c.site.slogan || '';

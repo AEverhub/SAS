@@ -3,7 +3,7 @@
     "rmsweb": {
       "site": {
         ".read": true,
-        ".write": "auth != null && root.child('rmsweb/roles/' + auth.uid).val() === 'admin'",
+        ".write": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud')",
         ".validate": "newData.hasChildren(['name', 'slogan'])",
         "name": {
           ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
@@ -53,7 +53,7 @@
       "banners": {
         ".read": true,
         "$id": {
-          ".write": "auth != null && root.child('rmsweb/roles/' + auth.uid).val() === 'admin'",
+          ".write": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud')",
           ".validate": "newData.hasChildren(['title'])",
           "title": {
             ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80"
@@ -84,7 +84,7 @@
           "date"
         ],
         "$id": {
-          ".write": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || root.child('rmsweb/roles/' + auth.uid).val() === 'editor')",
+          ".write": "auth != null && ((root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud') || root.child('rmsweb/roles/' + auth.uid).val() === 'editor')",
           ".validate": "newData.hasChildren(['title', 'cat', 'date'])",
           "title": {
             ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120"
@@ -125,9 +125,9 @@
         }
       },
       "drafts": {
-        ".read": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || root.child('rmsweb/roles/' + auth.uid).val() === 'editor')",
+        ".read": "auth != null && ((root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud') || root.child('rmsweb/roles/' + auth.uid).val() === 'editor')",
         "$id": {
-          ".write": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || root.child('rmsweb/roles/' + auth.uid).val() === 'editor')",
+          ".write": "auth != null && ((root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud') || root.child('rmsweb/roles/' + auth.uid).val() === 'editor')",
           ".validate": "newData.hasChildren(['title', 'cat', 'date'])",
           "title": {
             ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120"
@@ -170,7 +170,7 @@
       "products": {
         ".read": true,
         "$id": {
-          ".write": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || root.child('rmsweb/roles/' + auth.uid).val() === 'editor')",
+          ".write": "auth != null && ((root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud') || root.child('rmsweb/roles/' + auth.uid).val() === 'editor')",
           ".validate": "newData.hasChildren(['name'])",
           "name": {
             ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
@@ -208,13 +208,13 @@
         }
       },
       "users": {
-        ".read": "auth != null && root.child('rmsweb/roles/' + auth.uid).val() === 'admin'",
+        ".read": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud')",
         "$uid": {
           ".read": "auth != null && auth.uid === $uid",
           ".write": "auth != null && auth.uid === $uid",
           ".validate": "newData.hasChildren(['username', 'name'])",
           "username": {
-            ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9_]{3,20}$/) && auth.token.email === newData.val() + '@id.vrms.cloud'"
+            ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9_]{3,20}$/) && auth.token.email === newData.val() + '@id.vrms.cloud' && !newData.val().matches(/^(rms|official|support|system|root|moderator|administrator)$/)"
           },
           "name": {
             ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 30"
@@ -237,10 +237,10 @@
         }
       },
       "roles": {
-        ".read": "auth != null && root.child('rmsweb/roles/' + auth.uid).val() === 'admin'",
+        ".read": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud')",
         "$uid": {
           ".read": "auth != null && auth.uid === $uid",
-          ".write": "auth != null && root.child('rmsweb/roles/' + auth.uid).val() === 'admin' && auth.uid !== $uid",
+          ".write": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud') && auth.uid !== $uid",
           ".validate": "newData.val() === 'admin' || newData.val() === 'editor'"
         }
       },
@@ -269,9 +269,9 @@
         }
       },
       "messages": {
-        ".read": "auth != null && root.child('rmsweb/roles/' + auth.uid).val() === 'admin'",
+        ".read": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud')",
         "$id": {
-          ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid && newData.parent().parent().child('limits/' + auth.uid + '/msg').val() === now) || root.child('rmsweb/roles/' + auth.uid).val() === 'admin')",
+          ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid && !root.child('rmsweb/suspended/' + auth.uid).exists() && newData.parent().parent().child('limits/' + auth.uid + '/msg').val() === now) || (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud'))",
           ".validate": "newData.hasChildren(['uid', 'username', 'name', 'topic', 'text', 'createdAt'])",
           "uid": {
             ".validate": "newData.isString() && (newData.val() === auth.uid || newData.val() === data.val())"
@@ -295,10 +295,13 @@
             ".validate": "newData.isNumber() && (!data.exists() || newData.val() === data.val())"
           },
           "read": {
-            ".validate": "newData.isBoolean() && (!data.exists() || root.child('rmsweb/roles/' + auth.uid).val() === 'admin') && (data.exists() || newData.val() === false)"
+            ".validate": "newData.isBoolean() && (!data.exists() || (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud')) && (data.exists() || newData.val() === false)"
           },
           "$other": {
             ".validate": false
+          },
+          "about": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
           }
         }
       },
@@ -311,6 +314,232 @@
           },
           "$other": {
             ".validate": false
+          },
+          "mail": {
+            ".validate": "newData.isNumber() && newData.val() === now && (!data.exists() || data.val() < now - 15000 || (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud'))"
+          }
+        }
+      },
+      "usernames": {
+        "$name": {
+          ".read": "auth != null",
+          ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid && auth.token.email === $name + '@id.vrms.cloud') || (data.val() === auth.uid && !newData.exists()))",
+          ".validate": "$name.matches(/^[a-z0-9_]{3,20}$/) && !$name.matches(/^(rms|official|support|system|root|moderator|administrator)$/) && newData.isString()"
+        }
+      },
+      "suspended": {
+        ".read": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud')",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud')",
+          ".validate": "newData.isBoolean()"
+        }
+      },
+      "blocks": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid",
+          "$other": {
+            ".validate": "newData.isBoolean() && $other !== $uid"
+          }
+        }
+      },
+      "mail": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          "$mid": {
+            ".write": "auth != null && ((auth.uid === $uid && (!newData.exists() || (data.exists() && newData.child('box').val() === data.child('box').val() && newData.child('from').val() === data.child('from').val() && newData.child('body').val() === data.child('body').val()) || (!data.exists() && newData.child('box').val() === 'out'))) || (!data.exists() && newData.child('box').val() === 'in' && newData.child('from').val() === auth.uid && auth.uid !== $uid && !root.child('rmsweb/blocks/' + $uid + '/' + auth.uid).exists() && !root.child('rmsweb/suspended/' + auth.uid).exists() && root.child('rmsweb/users/' + $uid).exists() && newData.parent().parent().parent().child('limits/' + auth.uid + '/mail').val() === now))",
+            ".validate": "newData.hasChildren(['box', 'from', 'fromUser', 'fromName', 'to', 'toUser', 'subject', 'body', 'at', 'read', 'kind'])",
+            "box": {
+              ".validate": "newData.val() === 'in' || newData.val() === 'out'"
+            },
+            "from": {
+              ".validate": "newData.isString()"
+            },
+            "fromUser": {
+              ".validate": "newData.isString() && (newData.val() === data.val() || auth.token.email === newData.val() + '@id.vrms.cloud')"
+            },
+            "fromName": {
+              ".validate": "newData.isString() && newData.val().length <= 30"
+            },
+            "to": {
+              ".validate": "newData.isString()"
+            },
+            "toUser": {
+              ".validate": "newData.isString() && newData.val().length <= 20"
+            },
+            "subject": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80"
+            },
+            "body": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 5000"
+            },
+            "at": {
+              ".validate": "newData.isNumber() && (newData.val() === data.val() || newData.val() === now)"
+            },
+            "read": {
+              ".validate": "newData.isBoolean()"
+            },
+            "kind": {
+              ".validate": "newData.val() === data.val() || newData.val() === 'user' || ((newData.val() === 'admin' || newData.val() === 'broadcast' || newData.val() === 'reply') && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud'))"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      },
+      "store": {
+        ".read": true,
+        "$item": {
+          ".write": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud')",
+          ".validate": "$item.matches(/^[a-z0-9_-]{1,40}$/) && newData.hasChildren(['name', 'price', 'active'])",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+          },
+          "desc": {
+            ".validate": "newData.isString() && newData.val().length <= 500"
+          },
+          "price": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000 && newData.val() % 1 === 0"
+          },
+          "active": {
+            ".validate": "newData.isBoolean()"
+          },
+          "img": {
+            ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val() === '' || newData.val().beginsWith('https://'))"
+          },
+          "icon": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "order": {
+            ".validate": "newData.isNumber()"
+          },
+          "updatedAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          },
+          "kind": {
+            ".validate": "newData.val() === 'item' || newData.val() === 'pass'"
+          },
+          "grants": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9_-]{1,40}$/)"
+          }
+        }
+      },
+      "coins": {
+        ".read": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud')",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && ((root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud') || (auth.uid === $uid && !newData.exists() && !newData.parent().parent().child('inventory/' + $uid).exists()) || (auth.uid === $uid && newData.child('last').isString() && root.child('rmsweb/store/' + newData.child('last').val() + '/active').val() === true && newData.child('bal').val() === (data.child('bal').exists() ? data.child('bal').val() : 0) - root.child('rmsweb/store/' + newData.child('last').val() + '/price').val() && !data.parent().parent().child('inventory/' + $uid + '/' + newData.child('last').val()).exists() && newData.parent().parent().child('inventory/' + $uid + '/' + newData.child('last').val()).exists()) || (auth.uid === $uid && newData.child('last').isString() && newData.child('months').isNumber() && root.child('rmsweb/store/' + newData.child('last').val() + '/kind').val() === 'pass' && root.child('rmsweb/store/' + newData.child('last').val() + '/active').val() === true && newData.child('bal').val() === (data.child('bal').exists() ? data.child('bal').val() : 0) - root.child('rmsweb/store/' + newData.child('last').val() + '/price').val() * newData.child('months').val() && ((root.child('rmsweb/passes/' + $uid + '/' + root.child('rmsweb/store/' + newData.child('last').val() + '/grants').val() + '/until').isNumber() && root.child('rmsweb/passes/' + $uid + '/' + root.child('rmsweb/store/' + newData.child('last').val() + '/grants').val() + '/until').val() > now) ? newData.parent().parent().child('passes/' + $uid + '/' + root.child('rmsweb/store/' + newData.child('last').val() + '/grants').val() + '/until').val() === root.child('rmsweb/passes/' + $uid + '/' + root.child('rmsweb/store/' + newData.child('last').val() + '/grants').val() + '/until').val() + 2592000000 * newData.child('months').val() : (newData.parent().parent().child('passes/' + $uid + '/' + root.child('rmsweb/store/' + newData.child('last').val() + '/grants').val() + '/until').val() <= now + 2592000000 * newData.child('months').val() && newData.parent().parent().child('passes/' + $uid + '/' + root.child('rmsweb/store/' + newData.child('last').val() + '/grants').val() + '/until').val() >= now + 2592000000 * newData.child('months').val() - 120000))))",
+          "bal": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0"
+          },
+          "last": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "$other": {
+            ".validate": false
+          },
+          "months": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 12 && newData.val() % 1 === 0"
+          }
+        }
+      },
+      "inventory": {
+        ".read": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud')",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && ((root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud') || (auth.uid === $uid && !newData.exists() && !newData.parent().parent().child('coins/' + $uid).exists()))",
+          "$item": {
+            ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists() && newData.parent().parent().parent().child('coins/' + $uid + '/last').val() === $item && root.child('rmsweb/store/' + $item + '/kind').val() !== 'pass'",
+            ".validate": "newData.hasChildren(['at', 'price'])",
+            "at": {
+              ".validate": "newData.isNumber() && newData.val() === now"
+            },
+            "price": {
+              ".validate": "newData.val() === root.child('rmsweb/store/' + $item + '/price').val() || ((root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud'))"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      },
+      "coinlog": {
+        ".read": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud')",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          "$id": {
+            ".write": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud')",
+            ".validate": "newData.hasChildren(['delta', 'reason', 'by', 'at', 'bal'])",
+            "delta": {
+              ".validate": "newData.isNumber() && newData.val() % 1 === 0"
+            },
+            "reason": {
+              ".validate": "newData.isString() && newData.val().length <= 100"
+            },
+            "by": {
+              ".validate": "newData.isString() && newData.val().length <= 20"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "bal": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          ".write": "auth != null && auth.uid === $uid && !newData.exists() && !newData.parent().parent().child('coins/' + $uid).exists()"
+        }
+      },
+      "passes": {
+        ".read": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud')",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid && !newData.exists() && !newData.parent().parent().child('coins/' + $uid).exists()",
+          "$pass": {
+            ".write": "auth != null && ((root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud') || (auth.uid === $uid && newData.exists() && newData.parent().parent().parent().child('coins/' + $uid + '/last').isString() && root.child('rmsweb/store/' + newData.parent().parent().parent().child('coins/' + $uid + '/last').val() + '/grants').val() === $pass && newData.parent().parent().parent().child('coins/' + $uid + '/bal').val() === (root.child('rmsweb/coins/' + $uid + '/bal').exists() ? root.child('rmsweb/coins/' + $uid + '/bal').val() : 0) - root.child('rmsweb/store/' + newData.parent().parent().parent().child('coins/' + $uid + '/last').val() + '/price').val() * newData.parent().parent().parent().child('coins/' + $uid + '/months').val()))",
+            ".validate": "newData.hasChildren(['until'])",
+            "until": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      },
+      "rentlog": {
+        ".read": "auth != null && (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud')",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid && !newData.exists() && !newData.parent().parent().child('coins/' + $uid).exists()",
+          "$id": {
+            ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.parent().parent().parent().child('coins/' + $uid).child('months').val() === newData.child('months').val() && newData.parent().parent().parent().child('coins/' + $uid).child('last').val() === newData.child('item').val() && newData.parent().parent().parent().child('coins/' + $uid).child('bal').val() !== root.child('rmsweb/coins/' + $uid + '/bal').val()",
+            ".validate": "newData.hasChildren(['at', 'item', 'months', 'cost'])",
+            "at": {
+              ".validate": "newData.val() === now"
+            },
+            "item": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "months": {
+              ".validate": "newData.isNumber()"
+            },
+            "cost": {
+              ".validate": "newData.val() === root.child('rmsweb/store/' + newData.parent().child('item').val() + '/price').val() * newData.parent().child('months').val()"
+            },
+            "until": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
           }
         }
       }

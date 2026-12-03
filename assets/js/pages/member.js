@@ -1,6 +1,8 @@
 import { boot, $, $$, icon, toast, busy, fmtDate, confirmDlg, promptDlg, ROLE } from '../ui.js';
 import { esc } from '../md.js';
-import { whenUser, onUser, getVal, setVal, updVal, delVal, errText, changePassword, deleteAccount, auth, F, refreshUser, exportMyData } from '../fb.js';
+import { whenUser, onUser, getVal, setVal, updVal, delVal, errText, changePassword, deleteAccount, auth, F, refreshUser, exportMyData, getWallet, getAccess } from '../fb.js';
+import { art } from '../art.js';
+import { safeUrl } from '../md.js';
 
 boot();
 let me = null, leaving = false;
@@ -34,6 +36,21 @@ const PANES = {
       if (b.dataset.a === 'link') { const url = new URL('tools.html?t=rackforge#cfg=' + r.cfg, location.href).href; try { await navigator.clipboard.writeText(url); toast('分享連結已複製'); } catch { await promptDlg('分享連結', '複製下面的連結', url, { max: 30000 }); } }
       if (b.dataset.a === 'del' && await confirmDlg('刪除設計', `確定要刪除「${r.name}」嗎？刪除後無法復原。`, '刪除', true)) { try { await delVal(`racks/${me.uid}/${id}`); toast('已刪除'); PANES.racks(); } catch (x) { toast(errText(x), 'bad'); } }
     };
+  },
+  async wallet() {
+    pane().innerHTML = `<div class="ph"><div><h2>${icon('coin')}智慧幣與物品</h2><p class="muted">智慧幣由 RMS 發放，可以到商城兌換物品。</p></div><a class="btn glow sm" href="shop.html">${icon('shop')}前往商城</a></div><div id="wl"><div class="skel" style="height:120px"></div><div class="skel"></div></div>`;
+    let w, ac; try { [w, ac] = await Promise.all([getWallet(), getAccess('rackforge')]); } catch (e) { $('#wl').innerHTML = `<div class="notice">${icon('alert')}<div style="flex:1">${errText(e)}</div><button class="btn ghost sm" id="wr">重新載入</button></div>`; $('#wr').onclick = () => PANES.wallet(); return; }
+    const tm = (ms) => { if (!ms) return ''; const d = new Date(ms), p2 = n => String(n).padStart(2, '0'); return `${fmtDate(ms)} ${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+    $('#wl').innerHTML = `<div class="walletbig"><img src="assets/img/coin.svg" alt="" width="84" height="84"><div><small>目前餘額（智慧幣）</small><b id="wbal">${w.bal}</b></div></div>
+      <h3 class="sec-title" style="margin-top:8px">${icon('server')}RackForge 授權狀態</h3>
+      <div class="card" id="lstat" style="margin-bottom:8px">${me.admin ? '<span class="badge ok">管理員，不受授權限制</span>' : ac.permanent ? '<span class="badge ok">永久授權</span>' : (ac.until || 0) > Date.now() ? `<span class="badge ok">月租中</span> 到期日 ${fmtDate(ac.until)}（剩 ${Math.ceil((ac.until - Date.now()) / 864e5)} 天）` : `<span class="badge draft">未取得</span> ${ac.until ? '月租已於 ' + fmtDate(ac.until) + ' 到期。' : ''}<a class="btn pri sm" style="margin-left:8px" href="tools.html?t=rackforge">前往取得</a>`}</div>
+      <h3 class="sec-title" style="margin-top:8px">${icon('gift')}我的物品</h3>
+      ${w.items.length ? `<div class="invgrid">${w.items.map(i => `<div class="inv"><div class="pic in">${safeUrl(i.img, true) ? `<img src="${esc(safeUrl(i.img, true))}" alt="" loading="lazy">` : art(i.icon)}</div><b>${esc(i.name)}</b><span class="dim" style="font-size:12px">${fmtDate(i.at)} 取得</span></div>`).join('')}</div>`
+        : `<div class="card empty">${icon('gift')}<p>還沒有物品，到商城看看吧</p></div>`}
+      <h3 class="sec-title">${icon('clock')}智慧幣紀錄</h3>
+      ${w.log.length ? `<div class="logs">${w.log.map(l => `<div class="logrow"><span class="rs">${esc(l.reason)}</span><span class="dl ${l.delta > 0 ? 'up' : l.delta < 0 ? 'dn' : ''}">${l.delta > 0 ? '+' : l.delta < 0 ? '−' : ''}${Math.abs(l.delta)}</span><small>${tm(l.at)}${l.by ? '　由 ' + esc(l.by) + ' 處理' : ''}</small><small style="text-align:right">${l.bal != null ? '餘額 ' + l.bal : ''}</small></div>`).join('')}</div>`
+        : `<div class="card empty">${icon('clock')}<p>還沒有任何紀錄</p></div>`}
+      <p class="fine">智慧幣由 RMS 發放，不能用金錢購買、不能兌換現金、不能轉讓給其他人，RMS 可依活動規則調整。</p>`;
   },
   profile() {
     const created = me.profile?.createdAt;
@@ -79,7 +96,7 @@ const PANES = {
   },
   danger() {
     pane().innerHTML = `<div class="ph"><div><h2>${icon('trash')}刪除帳號</h2></div></div><div class="card" style="max-width:560px">
-      <div class="notice">${icon('alert')}<div>刪除後，你的個人資料與所有機架設計都會永久移除，無法復原。帳號名稱之後可以再被註冊。</div></div>
+      <div class="notice">${icon('alert')}<div>刪除後，你的個人資料與所有機架設計都會永久移除，無法復原；智慧幣與物品會一併清除，站內信也會一併刪除。帳號名稱之後可以再被註冊。</div></div>
       ${me.admin ? `<div class="notice info">${icon('shield')}<div>你是管理員。刪除前請先把管理員身分交給其他人，否則可能沒有人能管理網站。</div></div>` : ''}
       <form novalidate id="df"><input type="text" name="username" value="${esc(me.username)}" autocomplete="username" hidden><label class="field"><span>輸入密碼以確認</span><input class="inp" name="p" type="password" autocomplete="current-password" required></label><div class="err" id="de"></div><button class="btn danger">永久刪除我的帳號</button></form></div>`;
     $('#df').onsubmit = async (e) => {

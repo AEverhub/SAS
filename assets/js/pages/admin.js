@@ -1,6 +1,6 @@
 import { boot, $, $$, icon, toast, busy, fmtDate, confirmDlg, ROLE } from '../ui.js';
 import { esc, md, safeUrl, plain } from '../md.js';
-import { whenUser, onUser, getVal, setVal, updVal, delVal, newKey, now, errText, F, db, r } from '../fb.js';
+import { whenUser, onUser, getVal, setVal, updVal, delVal, newKey, now, errText, F, db, r, lookupUid, sendMail, adminSetCoins, getWallet } from '../fb.js';
 import { DEFAULTS, CATS, list } from '../data.js';
 import { ART_KEYS } from '../art.js';
 
@@ -16,7 +16,7 @@ async function start() {
   onUser(u => { if (!u) location.replace('login.html?next=admin.html'); });
   try { seeded = !!(await getVal('site')); } catch {}
   const T = [['home', 'gauge', '總覽'], ['news', 'news', '最新消息'], ['products', 'box', '產品與技術']];
-  if (me.admin) T.push(['sep'], ['banners', 'image', '首頁輪播'], ['site', 'settings', '網站設定'], ['messages', 'inbox', '聯絡訊息'], ['users', 'users', '帳號與權限']);
+  if (me.admin) T.push(['sep'], ['banners', 'image', '首頁輪播'], ['site', 'settings', '網站設定'], ['messages', 'inbox', '聯絡訊息'], ['users', 'users', '帳號與權限'], ['sep'], ['store', 'shop', '商城管理'], ['coins', 'coin', '智慧幣']);
   $('#side').innerHTML = T.map(([k, i, t]) => k === 'sep' ? '<div class="sep"></div>' : `<button role="tab" data-t="${k}">${icon(i)}${t}<span class="cnt" id="c-${k}"></span></button>`).join('');
   const show = (t) => { $$('#side button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === t)); history.replaceState(null, '', '#' + t); P[t](); scrollTo({ top: 0, behavior: 'smooth' }); };
   $$('#side button').forEach(b => b.onclick = () => show(b.dataset.t));
@@ -89,14 +89,14 @@ const P = {
       : `<div class="notice">${icon('alert')}<div>網站內容尚未初始化，請管理員先登入後台匯入預設內容。</div></div>`;
     $('#doSeed') && ($('#doSeed').onclick = async (e) => {
       busy(e.target, true);
-      try { await updVal('products', DEFAULTS.products); await updVal('news', DEFAULTS.news);   // 規則逐筆檢查，所以用 update 分筆寫入
+      try { await updVal('products', DEFAULTS.products); await updVal('news', DEFAULTS.news); await updVal('store', DEFAULTS.store);   // 規則逐筆檢查，所以用 update 分筆寫入
          await setVal('site', { ...DEFAULTS.site, updatedAt: now(), updatedBy: me.username }); seeded = true; toast('已匯入預設內容'); P.home(); }
       catch (x) { fail(x); busy(e.target, false); }
     });
     try {
-      const [n, d, p, m, u] = await Promise.all([getVal('news'), getVal('drafts'), getVal('products'), me.admin ? getVal('messages') : null, me.admin ? getVal('users') : null]);
+      const [n, d, p, m, u, st, cn] = await Promise.all([getVal('news'), getVal('drafts'), getVal('products'), me.admin ? getVal('messages') : null, me.admin ? getVal('users') : null, me.admin ? getVal('store') : null, me.admin ? getVal('coins') : null]);
       const K = [['已發佈消息', list(n).length], ['草稿', list(d).length], ['產品', list(p).length]];
-      if (me.admin) K.push(['未讀留言', list(m).filter(x => !x.read).length], ['註冊帳號', list(u).length]);
+      if (me.admin) K.push(['未讀留言', list(m).filter(x => !x.read).length], ['註冊帳號', list(u).length], ['商品數', list(st).length], ['流通中智慧幣', list(cn).reduce((a, c) => a + (c.bal || 0), 0)]);
       $('#kp').innerHTML = K.map(([t, v]) => `<div class="kpi"><b>${v}</b><span>${t}</span></div>`).join('');
     } catch (x) { $('#kp').innerHTML = `<div class="notice">${icon('alert')}${errText(x)}</div>`; }
   },
@@ -191,30 +191,72 @@ const P = {
     const L = list(o).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     $('#c-messages').textContent = L.filter(x => !x.read).length || '';
     $('#ml').innerHTML = L.length ? L.map(m => `<article class="msg${m.read ? '' : ' new'}" data-id="${esc(m.id)}"><header><b>${esc(m.topic)}</b>${m.read ? '' : '<span class="badge admin">未讀</span>'}<span class="dim" style="font-size:13px">${esc(m.name)}（帳號 ${esc(m.username)}）　${fmtDate(m.createdAt)}</span></header>
-      <p>${esc(m.text)}</p>${m.reply ? `<p class="hint" style="margin-top:8px">回覆方式：${esc(m.reply)}</p>` : ''}<div class="row" style="margin-top:12px"><button class="btn ghost sm" data-a="read">${m.read ? '標為未讀' : '標為已讀'}</button><button class="icb del" data-a="del" aria-label="刪除">${icon('trash')}</button></div></article>`).join('')
+      <p>${esc(m.text)}</p>${m.reply ? `<p class="hint" style="margin-top:8px">回覆方式：${esc(m.reply)}</p>` : ''}${m.about ? `<p style="margin-top:8px"><span class="badge bad">${icon('flag')}被檢舉帳號：${esc(m.about)}</span></p>` : ''}<div class="row" style="margin-top:12px"><button class="btn ghost sm" data-a="read">${m.read ? '標為未讀' : '標為已讀'}</button><button class="btn pri sm" data-a="mreply">${icon('reply')}回覆到站內信</button>${m.about ? `<button class="btn danger sm" data-a="msus">${icon('ban')}停權此帳號</button>` : ''}<button class="icb del" data-a="del" aria-label="刪除這則留言" title="刪除這則留言">${icon('trash')}</button></div><div class="rbox" id="rb-${esc(m.id)}"></div></article>`).join('')
       : `<div class="card empty">${icon('inbox')}<p>目前沒有留言</p></div>`;
     $('#ml').onclick = async (e) => {
       const b = e.target.closest('[data-a]'); if (!b) return;
       const id = b.closest('.msg').dataset.id, m = L.find(x => x.id === id);
       try {
         if (b.dataset.a === 'read') { await updVal('messages/' + id, { read: !m.read }); P.messages(); }
+        if (b.dataset.a === 'mreply') replyBox(m);
+        if (b.dataset.a === 'msus') {
+          const uid = await lookupUid(m.about); if (!uid) return toast('找不到這個帳號，可能已被刪除', 'bad');
+          if (await confirmDlg('停權此帳號', `停權「${m.about}」後，對方不能寄信或留言，但還是可以登入與看信。確定嗎？`, '停權', true)) { await setVal('suspended/' + uid, true); toast(`已停權 ${m.about}`); }
+        }
         if (b.dataset.a === 'del' && await confirmDlg('刪除留言', '確定要刪除這則留言嗎？', '刪除', true)) { await delVal('messages/' + id); toast('已刪除'); P.messages(); }
       } catch (x) { fail(x); }
     };
   },
 
+  async store() {
+    pane().innerHTML = head('shop', '商城管理', '排序數字越小越前面；下架的商品不會顯示在商城，但已擁有的人仍保有物品。', `<button class="btn pri sm" id="add">${icon('plus')}新增商品</button>`) + '<div id="rfseed"></div><div id="sl"><div class="skel"></div><div class="skel"></div></div>';
+    $('#add').onclick = () => storeForm();
+    let o; try { o = await getVal('store'); } catch (x) { $('#sl').innerHTML = `<div class="notice">${icon('alert')}<div style="flex:1">${errText(x)}</div></div>`; return; }
+    const L = list(o).sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+    if (!L.some(i => i.id === 'rackforge') || !L.some(i => i.id === 'rackforge_month')) {
+      $('#rfseed').innerHTML = `<div class="notice info">${icon('shop')}<div style="flex:1">缺少 RackForge 授權商品（永久 1999／月租 250）。工具頁需要它們才能讓會員取得授權。</div><button class="btn pri sm" id="mkrf">建立 RackForge 授權商品</button></div>`;
+      $('#mkrf').onclick = async (e) => { busy(e.target, true); try { const D = DEFAULTS.store, miss = Object.fromEntries(Object.entries(D).filter(([k]) => !L.some(i => i.id === k))); await updVal('store', miss); toast('已建立 RackForge 授權商品'); P.store(); } catch (x) { fail(x); busy(e.target, false); } };
+    }
+    if (!L.length) { $('#sl').innerHTML = `<div class="card empty">${icon('shop')}<p>還沒有商品，按「新增商品」上架第一個</p></div>`; return; }
+    $('#sl').innerHTML = `<div class="tscroll"><table class="tbl"><thead><tr><th>排序</th><th>名稱</th><th>代號</th><th>價格</th><th>狀態</th><th></th></tr></thead><tbody>${L.map(i => `<tr data-id="${esc(i.id)}"><td>${i.order ?? '-'}</td><td style="min-width:160px"><b>${esc(i.name)}</b>${i.kind === 'pass' ? ' <span class="badge">月租方案</span>' : ''}<div class="dim" style="font-size:13px">${esc(plain(i.desc, 40))}</div></td><td><code>${esc(i.id)}</code></td>
+      <td>${i.price === 0 ? '免費' : esc(i.price)}</td><td>${i.active ? '<span class="badge ok">上架中</span>' : '<span class="badge draft">已下架</span>'}</td>
+      <td><div class="act"><button class="icb" data-a="edit" aria-label="編輯 ${esc(i.name)}" title="編輯">${icon('pencil')}</button><button class="icb del" data-a="del" aria-label="刪除 ${esc(i.name)}" title="刪除">${icon('trash')}</button></div></td></tr>`).join('')}</tbody></table></div>`;
+    $('#sl').onclick = async (e) => {
+      const b = e.target.closest('[data-a]'); if (!b) return;
+      const id = b.closest('tr').dataset.id, i = L.find(x => x.id === id);
+      if (b.dataset.a === 'edit') storeForm(i);
+      if (b.dataset.a === 'del' && await confirmDlg('刪除商品', `確定要刪除「${i.name}」嗎？已經擁有的會員仍保有物品，但商品會從商城消失。`, '刪除', true)) { try { await delVal('store/' + id); toast('已刪除'); P.store(); } catch (x) { fail(x); } }
+    };
+  },
+
+  async coins() {
+    pane().innerHTML = head('coin', '智慧幣', '搜尋會員，發放或扣除智慧幣。每次都會留下紀錄，會員在會員中心看得到原因。') + `<label class="uname" style="display:block;max-width:360px;margin-bottom:12px"><span class="sr">搜尋會員</span>${icon('search')}<input class="inp" id="cq" type="search" placeholder="搜尋帳號或名稱"></label><div id="cres"><div class="skel"></div></div><div id="cdet"></div>`;
+    let us; try { us = list(await getVal('users')); } catch (x) { $('#cres').innerHTML = `<div class="notice">${icon('alert')}${errText(x)}</div>`; return; }
+    const find = (q) => { q = q.trim().toLowerCase(); const M = us.filter(u => !q || (u.username + ' ' + u.name).toLowerCase().includes(q)).slice(0, 8);
+      $('#cres').innerHTML = M.length ? `<div class="res">${M.map(u => `<button data-u="${esc(u.id)}"><span><b>${esc(u.name)}</b>　<span class="dim">帳號 ${esc(u.username)}</span></span>${icon('chevron-right')}</button>`).join('')}</div>` : `<div class="card empty">${icon('search')}<p>找不到符合的會員</p></div>`; };
+    find(''); $('#cq').oninput = (e) => find(e.target.value);
+    $('#cres').onclick = (e) => { const b = e.target.closest('[data-u]'); if (b) coinPanel(us.find(u => u.id === b.dataset.u)); };
+  },
+
   async users() {
     pane().innerHTML = head('users', '帳號與權限', '管理員：可管理全部內容與帳號。編輯：可發佈消息與管理產品。會員：一般使用者。') + `<label class="uname" style="display:block;max-width:360px;margin-bottom:16px"><span class="sr">搜尋帳號</span>${icon('search')}<input class="inp" id="uq" type="search" placeholder="搜尋帳號或名稱"></label><div id="ul"><div class="skel"></div></div>`;
-    let us, rs; try { [us, rs] = await Promise.all([getVal('users'), getVal('roles')]); } catch (x) { $('#ul').innerHTML = `<div class="notice">${icon('alert')}${errText(x)}</div>`; return; }
-    rs = V(rs);
-    const L = list(us).map(u => ({ ...u, role: rs[u.id] || 'member' })).sort((a, b) => ({ admin: 0, editor: 1, member: 2 }[a.role] - { admin: 0, editor: 1, member: 2 }[b.role]) || (b.createdAt || 0) - (a.createdAt || 0));
+    let us, rs, sp; try { [us, rs, sp] = await Promise.all([getVal('users'), getVal('roles'), getVal('suspended')]); } catch (x) { $('#ul').innerHTML = `<div class="notice">${icon('alert')}${errText(x)}</div>`; return; }
+    rs = V(rs); sp = V(sp);
+    const L = list(us).map(u => ({ ...u, role: u.username === 'admin' ? 'admin' : rs[u.id] || 'member' })).sort((a, b) => ({ admin: 0, editor: 1, member: 2 }[a.role] - { admin: 0, editor: 1, member: 2 }[b.role]) || (b.createdAt || 0) - (a.createdAt || 0));
     const render = (q = '') => {
       const M = L.filter(u => !q || (u.username + ' ' + u.name).toLowerCase().includes(q));
-      $('#ul').innerHTML = `<p class="hint" style="margin-bottom:10px">共 ${L.length} 個帳號${q ? `，符合 ${M.length} 個` : ''}</p><div class="tscroll"><table class="tbl"><thead><tr><th>帳號</th><th>顯示名稱</th><th>建立日期</th><th>身分</th></tr></thead><tbody>${M.slice(0, 300).map(u => `<tr data-id="${esc(u.id)}"><td><b>${esc(u.username)}</b></td><td>${esc(u.name)}</td><td style="white-space:nowrap">${fmtDate(u.createdAt)}</td>
-        <td>${u.id === me.uid ? `<span class="badge ${u.role}">${ROLE[u.role]}（你自己）</span>` : `<select class="inp" style="min-height:38px;width:auto" aria-label="${esc(u.username)} 的身分">${Object.entries(ROLE).map(([k, t]) => `<option value="${k}"${k === u.role ? ' selected' : ''}>${t}</option>`).join('')}</select>`}</td></tr>`).join('')}</tbody></table></div>`;
+      $('#ul').innerHTML = `<p class="hint" style="margin-bottom:10px">共 ${L.length} 個帳號${q ? `，符合 ${M.length} 個` : ''}</p><div class="tscroll"><table class="tbl"><thead><tr><th>帳號</th><th>顯示名稱</th><th>建立日期</th><th>身分</th><th>狀態</th></tr></thead><tbody>${M.slice(0, 300).map(u => `<tr data-id="${esc(u.id)}"><td><b>${esc(u.username)}</b></td><td>${esc(u.name)}</td><td style="white-space:nowrap">${fmtDate(u.createdAt)}</td>
+        <td>${u.username === 'admin' ? '<span class="badge admin">系統管理員（admin 帳號）</span>' : u.id === me.uid ? `<span class="badge ${u.role}">${ROLE[u.role]}（你自己）</span>` : `<select class="inp" style="min-height:38px;width:auto" aria-label="${esc(u.username)} 的身分">${Object.entries(ROLE).map(([k, t]) => `<option value="${k}"${k === u.role ? ' selected' : ''}>${t}</option>`).join('')}</select>`}</td>
+        <td>${u.username === 'admin' || u.id === me.uid ? '<span class="dim">不能停權</span>' : `${sp[u.id] ? '<span class="badge bad">停權中</span> ' : ''}<button class="btn ${sp[u.id] ? 'ghost' : 'danger'} sm" data-sus="${esc(u.id)}">${sp[u.id] ? '解除停權' : '停權'}</button>`}</td></tr>`).join('')}</tbody></table></div>`;
     };
     render();
     $('#uq').oninput = (e) => render(e.target.value.trim().toLowerCase());
+    $('#ul').onclick = async (e) => {
+      const b = e.target.closest('[data-sus]'); if (!b) return;
+      const id = b.dataset.sus, u = L.find(x => x.id === id), on = !!sp[id];
+      if (!await confirmDlg(on ? '解除停權' : '停權帳號', on ? `讓「${u.username}」恢復寄信與留言？` : `停權「${u.username}」後，對方不能寄信或留言，但還是可以登入與看信。確定嗎？`, on ? '解除停權' : '停權', !on)) return;
+      try { if (on) { await delVal('suspended/' + id); delete sp[id]; } else { await setVal('suspended/' + id, true); sp[id] = true; } toast(on ? `已解除 ${u.username} 的停權` : `已停權 ${u.username}`); render($('#uq').value.trim().toLowerCase()); } catch (x) { fail(x); }
+    };
     $('#ul').onchange = async (e) => {
       const s = e.target.closest('select'); if (!s) return;
       const id = s.closest('tr').dataset.id, u = L.find(x => x.id === id), v = s.value;
@@ -275,6 +317,90 @@ function bannerForm(b) {
     if (errs.length) return $('#be').textContent = errs[0];
     const btn = form.querySelector('.btn.pri'); busy(btn, true);
     try { await setVal('banners/' + id, o); done(); toast('已儲存'); P.banners(); } catch (x) { fail(x); busy(btn, false); }
+  };
+}
+
+const slug = (t) => { const s = String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30); return s || 'item-' + Math.random().toString(36).slice(2, 6); };
+const STORE_F = [{ k: 'name', label: '名稱', req: 1, max: 40 }, { k: 'desc', label: '說明（最多 500 字）', type: 'textarea', max: 500 }, { k: 'img', label: '圖片網址（選填，沒有就用動畫插圖）', type: 'img', max: 500 }, { k: 'icon', label: '動畫插圖', type: 'select', opts: ART_KEYS, def: 'spark' }, { k: 'order', label: '排序（數字越小越前面）', type: 'number' }, { k: 'active', label: '上架（取消勾選就是下架，不會顯示在商城）', type: 'check' }, { k: 'kind', label: '類型', type: 'select', opts: { item: '永久物品', pass: '月租方案' }, def: 'item' }, { k: 'grants', label: '月租授權名稱 grants（小寫英數、-、_，例如 rackforge）', max: 40 }];
+function storeForm(it) {
+  const isNew = !it;
+  pane().innerHTML = head('pencil', isNew ? '新增商品' : '編輯商品') + `<form id="stf" class="card" novalidate>
+    <div class="grid2">${field(STORE_F[0], it?.name)}
+    <label class="field"><span>商品代號（小寫英數、-、_，${isNew ? '儲存後不能再改' : '已鎖定'}）*</span><input class="inp" name="id" maxlength="40" value="${esc(it?.id || '')}" ${isNew ? '' : 'disabled'} autocomplete="off"></label>
+    <label class="field"><span>價格（智慧幣，0 = 免費領取）*</span><input class="inp" name="price" type="number" min="0" max="10000000" step="1" inputmode="numeric" value="${it ? it.price : 100}"></label>
+    ${field(STORE_F[4], it ? it.order : 99)}</div>
+    ${field(STORE_F[1], it?.desc)}<div class="grid2">${field(STORE_F[2], it?.img)}${field(STORE_F[3], it?.icon)}</div>
+    <div class="grid2">${field(STORE_F[6], it?.kind || 'item')}<div id="grw">${field(STORE_F[7], it?.grants)}</div></div>
+    ${field(STORE_F[5], it ? it.active : true)}<div class="err" id="ste" role="alert"></div>
+    <div class="row"><button class="btn pri">${icon('save')}儲存</button><button type="button" class="btn ghost" id="cancel">取消</button></div></form>`;
+  const form = $('#stf'); wireForm(form); const done = guardLeave(form);
+  let manual = !isNew; const fid = form.elements.id, fnm = form.elements.name; fid.addEventListener('input', () => manual = true);
+  fnm.addEventListener('input', () => { if (!manual) fid.value = slug(fnm.value); });
+  const kg = () => { $('#grw').hidden = form.elements.kind.value !== 'pass'; }; form.elements.kind.onchange = kg; kg();
+  $('#cancel').onclick = () => { done(); P.store(); };
+  form.onsubmit = async (e) => {
+    e.preventDefault(); const { o, errs } = readForm(form, STORE_F), er = $('#ste');
+    const id = isNew ? fid.value.trim() : it.id, price = form.price.value.trim();
+    if (errs.length) return er.textContent = errs[0];
+    if (!/^[a-z0-9_-]{1,40}$/.test(id)) return er.textContent = '商品代號只能用 1–40 個小寫英文、數字、- 或 _';
+    if (!/^\d+$/.test(price) || +price > 10000000) return er.textContent = '價格必須是 0 到 10,000,000 的整數';
+    const isPass = o.kind === 'pass';
+    if (isPass && !/^[a-z0-9_-]{1,40}$/.test(o.grants)) return er.textContent = '月租方案要填「月租授權名稱」：1–40 個小寫英文、數字、- 或 _';
+    const btn = form.querySelector('.btn.pri'); busy(btn, true);
+    try {
+      if (isNew && await getVal('store/' + id)) { er.textContent = '這個商品代號已被使用，請換一個'; busy(btn, false); return; }
+      await setVal('store/' + id, { name: o.name, desc: o.desc, price: +price, active: !!o.active, img: o.img, icon: o.icon, order: o.order, kind: o.kind, ...(isPass ? { grants: o.grants } : {}), updatedAt: now() });
+      done(); toast('商品已儲存'); P.store();
+    } catch (x) { fail(x); busy(btn, false); }
+  };
+}
+async function coinPanel(u) {
+  const box = $('#cdet'); box.innerHTML = '<div class="skel" style="margin-top:16px"></div>';
+  let w; try { w = await getWallet(u.id); w.pass = await getVal('passes/' + u.id + '/rackforge'); } catch (x) { box.innerHTML = `<div class="notice">${icon('alert')}${errText(x)}</div>`; return; }
+  box.innerHTML = `<h3 class="sec-title">${icon('user')}${esc(u.name)}　<span class="dim" style="font-size:14px">帳號 ${esc(u.username)}</span></h3>
+    <div class="walletbig"><img src="assets/img/coin.svg" alt="" width="84" height="84"><div><small>目前餘額</small><b>${w.bal}</b></div></div>
+    <form class="card" id="cf2" novalidate style="max-width:560px"><div class="fgrid"><label class="field"><span>數量（正數＝發放、負數＝扣除）</span><input class="inp" name="amt" type="number" step="1" inputmode="numeric" placeholder="例如 100 或 -50"></label>
+    <label class="field"><span>原因（必填，會員看得到）</span><input class="inp" name="why" maxlength="100"></label></div><div class="err" id="cerr2" role="alert"></div><button class="btn pri">${icon('coin')}送出</button></form>
+    <h3 class="sec-title">${icon('server')}RackForge 月租（直接給天數）</h3>
+    <form class="card" id="pf2" novalidate style="max-width:560px"><p class="muted" style="margin-bottom:12px">目前：${w.pass?.until ? (w.pass.until > Date.now() ? '月租到期 ' + fmtDate(w.pass.until) : '月租已於 ' + fmtDate(w.pass.until) + ' 到期') : '沒有月租'}。從現有到期日（已過期則從今天）往後加。</p>
+    <label class="field"><span>增加天數（1–3650）</span><input class="inp" name="days" type="number" min="1" max="3650" step="1" inputmode="numeric"></label><div class="err" id="perr" role="alert"></div><button class="btn pri">${icon('server')}給月租天數</button></form>
+    <h3 class="sec-title">${icon('clock')}最近 20 筆紀錄</h3>
+    ${w.log.length ? `<div class="logs">${w.log.slice(0, 20).map(l => `<div class="logrow"><span class="rs">${esc(l.reason)}</span><span class="dl ${l.delta > 0 ? 'up' : l.delta < 0 ? 'dn' : ''}">${l.delta > 0 ? '+' : l.delta < 0 ? '−' : ''}${Math.abs(l.delta)}</span><small>${fmtDate(l.at)}${l.by ? '　由 ' + esc(l.by) : ''}</small><small style="text-align:right">${l.bal != null ? '餘額 ' + l.bal : ''}</small></div>`).join('')}</div>` : `<div class="card empty">${icon('clock')}<p>還沒有紀錄</p></div>`}`;
+  $('#pf2').onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target, er = $('#perr'); er.textContent = '';
+    const raw = f.days.value.trim(); if (!/^\d+$/.test(raw) || +raw < 1 || +raw > 3650) return er.textContent = '請輸入 1 到 3650 的整數天數';
+    const base = (w.pass?.until || 0) > Date.now() ? w.pass.until : Date.now(), nu = base + (+raw) * 864e5;
+    if (!await confirmDlg('確認給月租天數', `給「${u.username}」增加 ${raw} 天 RackForge 月租，新到期日 ${fmtDate(nu)}。`, '確認')) return;
+    const btn = f.querySelector('.btn'); busy(btn, true);
+    try { await setVal('passes/' + u.id + '/rackforge', { until: nu }); toast(`已設定到期日 ${fmtDate(nu)}`); coinPanel(u); } catch (x) { fail(x); busy(btn, false); }
+  };
+  $('#cf2').onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target, er = $('#cerr2'); er.textContent = '';
+    const raw = f.amt.value.trim(), why = f.why.value.trim();
+    if (!/^-?\d+$/.test(raw) || +raw === 0) return er.textContent = '請輸入不是 0 的整數';
+    if (!why) return er.textContent = '請填寫原因';
+    const d = +raw; let msg;
+    if (d > 0) msg = `發放 ${d} 智慧幣給「${u.username}」，發放後餘額 ${w.bal + d}。`;
+    else { const nb = Math.max(0, w.bal + d); msg = `扣除 ${-d} 智慧幣（${u.username}），扣除後餘額 ${nb}。${w.bal + d < 0 ? `扣除數量超過餘額，只會扣到 0（實際扣 ${w.bal}）。` : ''}` }
+    if (!await confirmDlg(d > 0 ? '確認發放' : '確認扣除', msg + '原因：' + why, d > 0 ? '發放' : '扣除', d < 0)) return;
+    const btn = f.querySelector('.btn'); busy(btn, true);
+    try { const res = await adminSetCoins(u.id, d, why); toast(`已${d > 0 ? '發放' : '扣除'}，餘額 ${res.bal}`); coinPanel(u); } catch (x) { fail(x); busy(btn, false); }
+  };
+}
+function replyBox(m) {
+  const box = $('#rb-' + m.id); if (!box) return;
+  const first = String(m.text || '').split('\n')[0];
+  const sub = ('回覆：' + (m.topic === '站內信' && first ? first : m.topic)).slice(0, 80);
+  box.innerHTML = `<form class="replyf" novalidate style="margin-top:14px"><label class="field"><span>主旨</span><input class="inp" name="s" maxlength="80" value="${esc(sub)}"></label><label class="field"><span>回覆內容（會寄到 ${esc(m.username)} 的站內信箱，標示「RMS 官方」）</span><textarea class="inp" name="b" maxlength="5000"></textarea></label><div class="err" role="alert"></div><div class="row"><button class="btn pri sm">${icon('send')}寄出回覆</button><button type="button" class="btn ghost sm" data-x>取消</button></div></form>`;
+  const f = $('form', box); f.b.focus();
+  $('[data-x]', f).onclick = () => box.innerHTML = '';
+  f.onsubmit = async (e) => {
+    e.preventDefault(); const er = $('.err', f); er.textContent = '';
+    if (!f.s.value.trim()) return er.textContent = '請輸入主旨';
+    if (!f.b.value.trim()) return er.textContent = '請輸入回覆內容';
+    const btn = $('.btn.pri', f); busy(btn, true);
+    try { await sendMail({ toUid: m.uid, toUser: m.username, subject: f.s.value.trim(), body: f.b.value.trim(), kind: 'reply' }); toast(`已寄給 ${m.username}`); box.innerHTML = ''; }
+    catch (x) { er.textContent = errText(x); busy(btn, false); }
   };
 }
 

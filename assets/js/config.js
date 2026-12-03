@@ -28,4 +28,4 @@ export const SITE_URL = "https://vrms.cloud";
 export const REST_BASE = FIREBASE_CONFIG.databaseURL;
 
 // 條款與隱私權政策版本（改條款時更新，註冊會記錄同意的版本）
-export const TERMS_VER = "2026-12-03";
+export const TERMS_VER = "2026-12-04";

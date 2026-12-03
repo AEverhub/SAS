@@ -7,23 +7,21 @@ import { onUser } from '../fb.js';
 import { LogoPlayer } from '../brand/player.js';
 
 // ---------- 品牌動畫主視覺 ----------
-// 靜音自動播放一次（同一次瀏覽只播一次），可開聲音、跳過、重播；減少動態效果時直接顯示最後畫面
-const ui = $('#heroUi'), bS = $('#hSound'), bK = $('#hSkip'), bR = $('#hReplay');
+// 靜音自動播放（同一次瀏覽只播一次）；只保留聲音開關，按下會從頭有聲播放；減少動態效果時直接顯示最後畫面
+const ui = $('#heroUi'), bS = $('#hSound');
 const place = () => { const L = lp.layout(); ui.style.setProperty('--ui-top', Math.round(L.sloganY + 48) + 'px'); };
 const lp = new LogoPlayer($('#logoCv'), { hold: true, onState: (st) => {
   ui.classList.toggle('on', st.ended || st.t > 7.9);
-  bK.hidden = st.ended || st.t > 7.9; bR.hidden = !bK.hidden;
   bS.setAttribute('aria-pressed', !st.muted);
   bS.querySelector('use').setAttribute('href', st.muted ? '#i-mute' : '#i-volume');
   bS.querySelector('span').textContent = st.muted ? '開啟聲音' : '靜音';
+  bS.title = st.muted ? '開啟聲音' : '靜音';
   if (st.ended) try { sessionStorage.setItem('rms-intro', '1'); } catch {}
 } });
 place(); addEventListener('resize', place);
 let seen = false; try { seen = sessionStorage.getItem('rms-intro') === '1'; } catch {}
 if (seen || RM) lp.showEnd(); else lp.play(false);
 bS.onclick = () => lp.muted ? lp.unmute() : lp.mute();
-bK.onclick = () => { lp.mute(); lp.showEnd(); };
-bR.onclick = () => lp.play(!lp.muted);
 // 捲過主視覺後才讓導覽列變成霧面
 const topCheck = () => document.body.classList.toggle('top', scrollY < innerHeight * .6);
 addEventListener('scroll', topCheck, { passive: true }); topCheck();
