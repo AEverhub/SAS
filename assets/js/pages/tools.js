@@ -6,8 +6,10 @@ import { esc } from '../md.js';
 import { art } from '../art.js';
 
 const TOOLS = {
-  rackforge: { name: 'RackForge 機架產生器', short: 'RackForge', tag: '智慧幣授權', art: 'rack', src: 'rackforge/',
-    desc: '依照設備尺寸、承重、散熱與走線自動排出模組化伺服器機架，一鍵下載 STL 列印檔與組裝說明。登入 RMS 帳號並取得授權後使用，可把設計存到雲端。' }
+  rackforge: { name: 'RackForge 機架產生器', short: 'RackForge', tag: '付費工具', art: 'rack', src: 'rackforge/', pid: 'p5',
+    desc: '依照設備尺寸、承重、散熱與走線自動排出模組化伺服器機架，一鍵下載 STL 列印檔與組裝說明。登入 RMS 帳號並取得授權後使用，可把設計存到雲端。' },
+  bot: { name: 'Cross World Bot-lite', short: 'Bot-lite', tag: '免費試用', art: 'ai', pid: 'p6', bot: true,
+    desc: 'RMS Cross World AI 的網頁免費精簡版，只能文字聊天、功能比 App 陽春。完整的 Cross World 1.0（畫圖、做影片、讀圖表與照片、做檔案、語音、搜尋網路…）請下載 Android App。' }
 };
 
 boot();
@@ -16,10 +18,19 @@ const qs = new URLSearchParams(location.search), t = qs.get('t'), T = TOOLS[t];
 if (!T) {
   $('#toolList').innerHTML = Object.entries(TOOLS).map(([k, v]) => `<article class="tile wide rv">
       <div class="tag">${esc(v.tag)}</div><h3>${esc(v.name)}</h3><p>${esc(v.desc)}</p>
-      <div class="row"><a class="btn glow" href="tools.html?t=${k}">開啟工具</a><a class="lnk" href="products.html?id=p5">了解更多 ${icon('chevron-right')}</a></div>
+      <div class="row"><a class="btn glow" href="tools.html?t=${k}">開啟工具</a><a class="lnk" href="products.html?id=${v.pid}">了解更多 ${icon('chevron-right')}</a></div>
       <div class="art">${art(v.art)}</div></article>`).join('')
     + `<article class="tile rv" style="min-height:280px;justify-content:center"><div class="tag">即將推出</div><h3 style="font-size:28px">更多工具開發中</h3><p>有想要的工具嗎？歡迎<a href="contact.html">留言告訴我們</a>。</p></article>`;
   initReveal($('#toolList')); spotlight($('#toolList'));
+} else if (T.bot) {
+  document.title = T.name + '｜RMS智慧科技';
+  document.body.classList.add('tool-mode');
+  $('#hub').hidden = true; $('#tool').hidden = false;
+  $('#tname').textContent = T.name;
+  $('.tname use').setAttribute('href', '#i-bot');
+  $('#tload').remove(); $('#gate').remove();
+  const { startBot } = await import('./bot.js');
+  startBot($('.toolframe'), whenUser);
 } else {
   document.title = T.name + '｜RMS智慧科技';
   document.body.classList.add('tool-mode');

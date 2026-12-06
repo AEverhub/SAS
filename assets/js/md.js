@@ -20,14 +20,28 @@ function inline(s) {
     .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>');
 }
 
+// 給其他模組用：對「原始文字」做跳脫＋行內格式（粗體、程式碼、連結）
+export const inlineMd = (s) => inline(esc(s));
+
 export function md(src) {
   const lines = esc(src).replace(/\r/g, '').split('\n');
   let out = '', para = [], list = null;
   const flushP = () => { if (para.length) { out += '<p>' + inline(para.join('<br>')) + '</p>'; para = []; } };
   const flushL = () => { if (list) { out += `<${list.t}>` + list.items.map(i => '<li>' + inline(i) + '</li>').join('') + `</${list.t}>`; list = null; } };
-  for (const raw of lines) {
+  const cells = (l) => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+  const isSep = (l) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l || '') && (l || '').includes('|');
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
     const l = raw.trimEnd();
     let m;
+    // 表格：標題列＋分隔列（---）＋資料列
+    if (/^\s*\|.*\|\s*$/.test(l) && isSep(lines[i + 1])) {
+      flushP(); flushL();
+      const head = cells(l); let rows = '', j = i + 2;
+      while (j < lines.length && /^\s*\|.*\|\s*$/.test(lines[j]) && rows.length < 60000) { rows += '<tr>' + cells(lines[j]).map(c => '<td>' + inline(c) + '</td>').join('') + '</tr>'; j++; }
+      out += '<div class="tscroll"><table class="mdt"><thead><tr>' + head.map(c => '<th>' + inline(c) + '</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+      i = j - 1; continue;
+    }
     if (!l.trim()) { flushP(); flushL(); continue; }
     if ((m = l.match(/^(#{1,3})\s+(.*)$/))) { flushP(); flushL(); const n = Math.max(2, m[1].length); out += `<h${n}>${inline(m[2])}</h${n}>`; continue; }
     if (/^(-{3,}|\*{3,})$/.test(l.trim())) { flushP(); flushL(); out += '<hr>'; continue; }

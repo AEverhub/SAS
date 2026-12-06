@@ -39,7 +39,7 @@ async function pages(tpl, list, dir, toHTML, ld) {
   for (const it of list) {
     if (!/^[A-Za-z0-9_-]+$/.test(it.id)) continue;
     const url = `${SITE}/${dir}/${it.id}/`, title = `${it.title || it.name}｜RMS智慧科技`, desc = esc(plain(it.summary || it.body, 140));
-    const img = safeImg(it.img) || `${SITE}/assets/img/og-image.png`;
+    const img = safeImg(it.img) || `${SITE}/assets/img/og-rms.png`;
     let h = base
       .replace('<head>', '<head>\n<base href="/">')
       .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
@@ -64,7 +64,7 @@ const crumbs = (name, sec, secUrl, url) => ({ '@type': 'BreadcrumbList', itemLis
 await pages('news.html', live, 'news',
   n => `<a class="backl" href="news.html">最新消息</a><p class="dim" style="margin-top:28px">${CATS[n.cat] || '消息'}　${ymd(n.date)}</p><h1>${esc(n.title)}</h1>${n.summary ? `<p class="muted">${esc(n.summary)}</p>` : ''}${safeImg(n.img) ? `<img class="cover" src="${esc(n.img)}" alt="">` : ''}<div class="prose">${md(n.body || '')}</div>`,
   (n, url) => ({ '@context': 'https://schema.org', '@graph': [
-    { '@type': 'NewsArticle', headline: n.title, datePublished: iso(n.date), dateModified: iso(n.updatedAt || n.date), image: [safeImg(n.img) || `${SITE}/assets/img/og-image.png`],
+    { '@type': 'NewsArticle', headline: n.title, datePublished: iso(n.date), dateModified: iso(n.updatedAt || n.date), image: [safeImg(n.img) || `${SITE}/assets/img/og-rms.png`],
       author: { '@type': 'Organization', name: n.author || 'RMS智慧科技' }, publisher: { '@type': 'Organization', name: 'RMS智慧科技', logo: { '@type': 'ImageObject', url: `${SITE}/assets/img/logo.svg` } }, mainEntityOfPage: url },
     crumbs(n.title, '最新消息', `${SITE}/news.html`, url)] }));
 await pages('products.html', prods, 'products',

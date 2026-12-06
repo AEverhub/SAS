@@ -28,4 +28,9 @@ export const SITE_URL = "https://vrms.cloud";
 export const REST_BASE = FIREBASE_CONFIG.databaseURL;
 
 // 條款與隱私權政策版本（改條款時更新，註冊會記錄同意的版本）
-export const TERMS_VER = "2026-12-04";
+export const TERMS_VER = "2026-12-05";
+
+// RMS Cross World AI（Android App）下載連結，網頁版 Bot-lite 到處都會引導到這裡
+export const APP_URL = "https://drive.google.com/file/d/1VLo6xlJ1VWT5lIuf-9ojODFNiwLteK0D/view?usp=drivesdk";
+// 網頁版 Bot-lite 的預設設定（資料庫 cwai/webcfg 沒有設定時使用）
+export const BOT_DEFAULTS = { model: "gemini-3.5-flash-lite", daily: 30, on: true, nudge: 3 };

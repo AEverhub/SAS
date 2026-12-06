@@ -23,13 +23,7 @@ try { if (localStorage.getItem('rms-consent') === 'yes') startAnalytics(); } cat
 export { F };
 export const r = (p) => F.ref(db, ROOT + (p ? '/' + p : ''));
 export const USER_RE = /^[a-z0-9_]{3,20}$/;
-// 接受 ARN 舊輸入格式；這只把官網登入輸入別名轉回既有官網 Auth 身分，不會合併兩個 Firebase 帳號。
-export const toEmail = (u) => {
-  const input = String(u || '').trim().toLowerCase();
-  if (!input) return '';
-  if (input.endsWith('@rms.com')) return input.slice(0, -'@rms.com'.length) + AUTH_SUFFIX;
-  return input + AUTH_SUFFIX;
-};
+export const toEmail = (u) => String(u).trim().toLowerCase() + AUTH_SUFFIX;
 export const fromEmail = (e) => String(e || '').replace(AUTH_SUFFIX, '');
 
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
@@ -78,8 +72,6 @@ const ERR = {
   'auth/network-request-failed': '網路連線失敗，請檢查網路後再試', 'auth/requires-recent-login': '為了安全，請重新登入後再操作',
   'auth/operation-not-allowed': '網站尚未開啟帳號功能，請通知管理員', 'auth/user-disabled': '這個帳號已被停用',
   'mail/denied': '無法寄出：對方可能已封鎖你、帳號不存在，或寄太快（15 秒一封）',
-  'mail/link-denied': '配對失敗：配對資料可能已過期、已使用，或其中一個帳號已配對。請重新產生配對資料。',
-  'mail/ambiguous': '這個帳號名稱在 ARN 與官網各有不同帳號，為避免寄錯，目前無法只用名稱寄送。請對方提供未重複的帳號名稱。',
   'mail/suspended': '你的帳號已被停權，暫時不能寄信',
   'store/owned': '你已經擁有這個物品了', 'store/inactive': '這個商品已下架', 'store/poor': '智慧幣不足',
   'PERMISSION_DENIED': '沒有權限執行這個動作', 'permission_denied': '沒有權限執行這個動作', 'timeout': '連線逾時，請稍後再試'
@@ -141,11 +133,6 @@ export async function lookupUid(name) {
   if (!USER_RE.test(name)) return null;
   return await getVal('usernames/' + name);
 }
-export async function lookupArnUid(name) {
-  name = String(name || '').trim().toLowerCase();
-  if (!USER_RE.test(name)) return null;
-  return await getVal('arnUsernames/' + name);
-}
 export const isSuspended = async () => { if (!auth.currentUser) return false; try { return (await getVal('suspended/' + auth.currentUser.uid)) === true; } catch { return false; } };
 const mailBody = (box, c, o) => ({ box, from: c.uid, fromUser: c.username, fromName: c.name.slice(0, 30), to: o.toUid, toUser: o.toUser, subject: o.subject, body: o.body, at: now(), read: box === 'out', kind: o.kind || 'user' });
 /** 寄信：對方收件匣＋自己的寄件備份＋寄信時間，一次寫入（規則會檢查封鎖、停權、限流與對方是否存在） */
@@ -182,97 +169,6 @@ export const deleteMail = (mid) => delVal('mail/' + me0().uid + '/' + mid);
 export const block = (uid) => setVal('blocks/' + me0().uid + '/' + uid, true);
 export const unblock = (uid) => delVal('blocks/' + me0().uid + '/' + uid);
 export async function listBlocks() { const b = await getVal('blocks/' + me0().uid); return Object.keys(b || {}); }
-
-// ---------- ARN/SAS 安全配對與隔離的新郵件 ----------
-const linkedMailPath = 'linkedMail/mailboxes';
-export async function getMailLink() {
-  const c = me0();
-  return await getVal('mailLinks/byUid/' + c.uid);
-}
-export async function claimMailLink({ arnUid, code }) {
-  const c = me0();
-  arnUid = String(arnUid || '').trim(); code = String(code || '').trim().toLowerCase();
-  if (!/^[a-f0-9]{64}$/.test(code) || !arnUid || arnUid.length > 128 || arnUid === c.uid) throw denied('PERMISSION_DENIED');
-  const stamp = now();
-  try {
-    await F.update(r(''), {
-      ['mailLinks/byUid/' + arnUid]: { peerUid: c.uid, pairCode: code, createdAt: stamp },
-      ['mailLinks/byUid/' + c.uid]: { peerUid: arnUid, pairCode: code, createdAt: stamp },
-      ['mailLinks/challenges/' + code]: null
-    });
-  } catch (e) { throw denied(/permission/i.test(e?.code || e?.message || '') ? 'mail/link-denied' : (e?.code || 'x')); }
-  return true;
-}
-export async function unlinkMailLink() {
-  const c = me0(), link = await getMailLink();
-  if (!link?.peerUid) return false;
-  try {
-    await F.update(r(''), {
-      ['mailLinks/byUid/' + c.uid]: null,
-      ['mailLinks/byUid/' + link.peerUid]: null
-    });
-  } catch (e) { throw denied(/permission/i.test(e?.code || e?.message || '') ? 'mail/link-denied' : (e?.code || 'x')); }
-  return true;
-}
-export async function sendLinkedMail({ toUser, subject, body }) {
-  const c = me0();
-  toUser = String(toUser || '').trim().toLowerCase();
-  if (!USER_RE.test(toUser) || toUser === c.username) throw denied('mail/denied');
-  const [siteUid, arnUid] = await Promise.all([lookupUid(toUser), lookupArnUid(toUser)]);
-  if (siteUid && arnUid && siteUid !== arnUid) throw denied('mail/ambiguous');
-  const toUid = siteUid || arnUid;
-  if (!toUid || toUid === c.uid) throw denied('mail/denied');
-  const id = newKey(linkedMailPath + '/' + c.uid), at = now();
-  const common = {
-    fromUid: c.uid, fromEmail: String(c.u.email || ''), toUid, toUser,
-    subject: String(subject || '').trim().slice(0, 80),
-    body: String(body || '').trim().slice(0, 5000), at, deleted: false
-  };
-  if (!common.subject || !common.body) throw denied('mail/denied');
-  try {
-    await F.update(r(''), {
-      [linkedMailPath + '/' + c.uid + '/' + id]: { ...common, box: 'out', read: true },
-      [linkedMailPath + '/' + toUid + '/' + id]: { ...common, box: 'in', read: false },
-      ['limits/' + c.uid + '/mail']: now()
-    });
-  } catch (e) { throw denied(/permission/i.test(e?.code || e?.message || '') ? ((await isSuspended()) ? 'mail/suspended' : 'mail/denied') : (e?.code || 'x')); }
-  return id;
-}
-export async function listLinkedMail() {
-  const c = me0(), link = await getMailLink().catch(() => null);
-  const owners = [...new Set([c.uid, link?.peerUid].filter(Boolean))];
-  const snapshots = await Promise.all(owners.map(async uid => [uid, await getVal(linkedMailPath + '/' + uid)]));
-  return snapshots.flatMap(([mailboxUid, rows]) => Object.entries(rows || {}).map(([id, m]) => ({
-    id: 'shared:' + id, mailId: id, mailboxUid, shared: true, box: m.box, from: m.fromUid,
-    fromUid: m.fromUid, fromUser: String(m.fromEmail || '').split('@')[0],
-    fromName: String(m.fromEmail || '').split('@')[0], to: m.toUid, toUid: m.toUid,
-    toUser: m.toUser, subject: m.subject, body: m.body, at: m.at,
-    read: m.read, deleted: m.deleted, kind: 'user'
-  })));
-}
-async function assertLinkedMailboxOwner(mailboxUid) {
-  const c = me0(), link = await getMailLink().catch(() => null);
-  if (mailboxUid !== c.uid && mailboxUid !== link?.peerUid) throw denied('PERMISSION_DENIED');
-}
-export async function setLinkedMailRead(mailboxUid, id) {
-  await assertLinkedMailboxOwner(mailboxUid);
-  return updVal(linkedMailPath + '/' + mailboxUid + '/' + id, { read: true });
-}
-export async function deleteLinkedMail(mailboxUid, id) {
-  await assertLinkedMailboxOwner(mailboxUid);
-  return updVal(linkedMailPath + '/' + mailboxUid + '/' + id, { deleted: true });
-}
-export function subscribeLinkedMail(callback) {
-  const c = me0(); let offPeer = null;
-  const offBox = F.onValue(r(linkedMailPath + '/' + c.uid), callback);
-  const offPair = F.onValue(r('mailLinks/byUid/' + c.uid), snap => {
-    offPeer?.(); offPeer = null;
-    const peer = snap.val()?.peerUid;
-    if (peer) offPeer = F.onValue(r(linkedMailPath + '/' + peer), callback);
-    callback();
-  });
-  return () => { offBox(); offPeer?.(); offPair(); };
-}
 
 // ---------- 智慧幣與商城 ----------
 /** 我的錢包：{ bal 餘額, items 擁有的物品, log 紀錄（發放／扣除＋兌換，新到舊） } */

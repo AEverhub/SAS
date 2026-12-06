@@ -3,6 +3,7 @@ import { esc, md, safeUrl, plain } from '../md.js';
 import { whenUser, onUser, getVal, setVal, updVal, delVal, newKey, now, errText, F, db, r, lookupUid, sendMail, adminSetCoins, getWallet } from '../fb.js';
 import { DEFAULTS, CATS, list } from '../data.js';
 import { ART_KEYS } from '../art.js';
+import { BOT_DEFAULTS } from '../config.js';
 
 boot();
 let me = null;
@@ -16,7 +17,7 @@ async function start() {
   onUser(u => { if (!u) location.replace('login.html?next=admin.html'); });
   try { seeded = !!(await getVal('site')); } catch {}
   const T = [['home', 'gauge', '總覽'], ['news', 'news', '最新消息'], ['products', 'box', '產品與技術']];
-  if (me.admin) T.push(['sep'], ['banners', 'image', '首頁輪播'], ['site', 'settings', '網站設定'], ['messages', 'inbox', '聯絡訊息'], ['users', 'users', '帳號與權限'], ['sep'], ['store', 'shop', '商城管理'], ['coins', 'coin', '智慧幣']);
+  if (me.admin) T.push(['sep'], ['banners', 'image', '首頁輪播'], ['site', 'settings', '網站設定'], ['messages', 'inbox', '聯絡訊息'], ['users', 'users', '帳號與權限'], ['sep'], ['store', 'shop', '商城管理'], ['coins', 'coin', '智慧幣'], ['ai', 'sparkles', 'AI']);
   $('#side').innerHTML = T.map(([k, i, t]) => k === 'sep' ? '<div class="sep"></div>' : `<button role="tab" data-t="${k}">${icon(i)}${t}<span class="cnt" id="c-${k}"></span></button>`).join('');
   const show = (t) => { $$('#side button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === t)); history.replaceState(null, '', '#' + t); P[t](); scrollTo({ top: 0, behavior: 'smooth' }); };
   $$('#side button').forEach(b => b.onclick = () => show(b.dataset.t));
@@ -236,6 +237,88 @@ const P = {
       $('#cres').innerHTML = M.length ? `<div class="res">${M.map(u => `<button data-u="${esc(u.id)}"><span><b>${esc(u.name)}</b>　<span class="dim">帳號 ${esc(u.username)}</span></span>${icon('chevron-right')}</button>`).join('')}</div>` : `<div class="card empty">${icon('search')}<p>找不到符合的會員</p></div>`; };
     find(''); $('#cq').oninput = (e) => find(e.target.value);
     $('#cres').onclick = (e) => { const b = e.target.closest('[data-u]'); if (b) coinPanel(us.find(u => u.id === b.dataset.u)); };
+  },
+
+  async ai() {
+    pane().innerHTML = head('sparkles', 'AI（網頁版 Bot-lite）', '管理網頁版 Cross World Bot-lite 的金鑰、開關與每日則數。金鑰只顯示末 4 碼，儲存後無法再看到完整內容。') + '<div id="aib"><div class="skel"></div><div class="skel"></div></div>';
+    let keys, cfg, use, us, rep;
+    const tday = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
+    try { [keys, cfg, use, us, rep] = await Promise.all([getVal('cwai/keys'), getVal('cwai/webcfg'), getVal('cwai/webuse'), getVal('users'), getVal('cwai/reports')]); }
+    catch (x) { $('#aib').innerHTML = `<div class="notice">${icon('alert')}<div style="flex:1">${errText(x)}</div><button class="btn ghost sm" onclick="location.reload()">重新載入</button></div>`; return; }
+    const KS = list(keys).sort((a, b) => (+a.id.slice(1)) - (+b.id.slice(1)));
+    const C = { ...BOT_DEFAULTS, ...V(cfg) };
+    const U = V(us), when = (t) => t ? new Date(t).toLocaleString('zh-TW', { hour12: false }) : '';
+    const today = Object.entries(V(use)).map(([uid, days]) => ({ uid, ...V(V(days)[tday]) })).filter(x => x.n).sort((a, b) => b.n - a.n);
+    const R = list(rep).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 50);
+    const KIND = { up: '讚', down: '倒讚', report: '回報' };
+    $('#aib').innerHTML = `
+      <section class="card aisec"><h3>金鑰</h3><p class="hint">共 ${KS.length} 把，啟用中 ${KS.filter(k => k.on !== false).length} 把。網頁版會從啟用中的金鑰輪流使用，某把額度用完會自動換下一把。</p>
+        <div id="kl">${KS.length ? KS.map((k, i) => `<div class="aikey" data-i="${i}"><span class="nm"><b>${esc(k.label || k.id)}</b>　<code>••••${esc(String(k.key || '').slice(-4))}</code></span>
+          <label class="chk"><input type="checkbox" data-a="on" ${k.on !== false ? 'checked' : ''}>啟用</label>
+          <button class="btn ghost sm" data-a="test">測試</button><span class="dim" data-r style="min-width:64px" role="status"></span>
+          <button class="btn danger sm" data-a="del">${icon('trash')}刪除</button></div>`).join('') : `<div class="card empty">${icon('lock')}<p>還沒有金鑰，網頁版會顯示維護中。請在下方新增。</p></div>`}</div>
+        <form id="kf" class="grid2" style="margin-top:16px" novalidate autocomplete="off"><label class="field"><span>金鑰</span><input class="inp" name="key" type="password" maxlength="200" autocomplete="new-password" spellcheck="false"></label>
+          <label class="field"><span>標籤（最多 20 字，方便辨識）</span><input class="inp" name="label" maxlength="20"></label>
+          <div class="err" id="ke" role="alert" style="grid-column:1/-1"></div><div><button class="btn pri sm">${icon('plus')}新增金鑰</button></div></form></section>
+      <section class="card aisec"><h3>網頁版設定</h3><p class="hint">每人每天則數設為 0 等於暫停服務。</p>
+        <form id="cf" novalidate><label class="chk" style="margin-bottom:16px"><input type="checkbox" name="on" ${C.on !== false ? 'checked' : ''}>開放網頁版（取消勾選＝暫停，會員會看到維護中）</label>
+          <div class="grid2"><label class="field"><span>模型代號</span><input class="inp" name="model" maxlength="60" value="${esc(C.model)}"></label>
+          <label class="field"><span>每人每天則數（0–1000）</span><input class="inp" name="daily" type="number" min="0" max="1000" value="${esc(C.daily)}"></label>
+          <label class="field"><span>每幾則 AI 回覆插一次 App 推廣卡（1–20）</span><input class="inp" name="nudge" type="number" min="1" max="20" value="${esc(C.nudge)}"></label></div>
+          <div class="err" id="ce" role="alert"></div><button class="btn pri sm">${icon('save')}儲存設定</button></form></section>
+      <section class="card aisec"><h3>今日使用（台灣時間 ${tday.slice(0, 4)}/${tday.slice(4, 6)}/${tday.slice(6)}）</h3>
+        ${today.length ? `<p class="hint">共 ${today.length} 人、${today.reduce((a, x) => a + x.n, 0)} 則。</p><div class="tscroll"><table class="tbl"><thead><tr><th>帳號</th><th>名稱</th><th>則數</th><th>最後送出</th></tr></thead><tbody>${today.map(x => `<tr><td><b>${esc(U[x.uid]?.username || '（已刪除）')}</b></td><td>${esc(U[x.uid]?.name || '')}</td><td>${x.n}／${C.daily}</td><td>${esc(when(x.at))}</td></tr>`).join('')}</tbody></table></div>` : `<div class="card empty">${icon('chat')}<p>今天還沒有人使用</p></div>`}</section>
+      <section class="card aisec"><h3>回報與回饋（最新 50 筆）</h3>
+        ${R.length ? R.map(x => `<details class="aikey" style="display:block"><summary><span class="badge ${x.kind === 'report' ? 'bad' : x.kind === 'up' ? 'ok' : ''}">${KIND[x.kind] || esc(x.kind)}</span>　<b>${esc(x.user || '')}</b>　<span class="dim">${esc(when(x.at))}</span>${x.reason ? `　${esc(plain(x.reason, 60))}` : ''}</summary>
+          ${x.reason ? `<p style="margin-top:8px"><b>說明：</b>${esc(x.reason)}</p>` : ''}<p style="margin-top:8px"><b>問：</b>${esc(x.q || '')}</p><p style="margin-top:8px;white-space:pre-wrap"><b>答：</b>${esc(x.a || '')}</p></details>`).join('') : `<div class="card empty">${icon('flag')}<p>還沒有回報</p></div>`}</section>`;
+
+    // 金鑰操作（完整金鑰只在這個閉包裡，用來測試，不會寫進畫面）
+    $('#kl').onclick = async (e) => {
+      const b = e.target.closest('[data-a]'); if (!b || b.dataset.a === 'on') return;
+      const row = b.closest('.aikey'), k = KS[+row.dataset.i];
+      if (b.dataset.a === 'del' && await confirmDlg('刪除金鑰', `確定要刪除金鑰「${k.label || k.id}」（尾碼 ${String(k.key).slice(-4)}）嗎？網頁版會立刻不再使用它，無法復原。`, '刪除', true)) {
+        try { await delVal('cwai/keys/' + k.id); toast('已刪除'); P.ai(); } catch (x) { fail(x); }
+      }
+      if (b.dataset.a === 'test') {
+        const out = $('[data-r]', row); busy(b, true); out.textContent = '測試中…'; out.style.color = '';
+        try {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(C.model)}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': k.key }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'hi' }] }], generationConfig: { maxOutputTokens: 8 } }) });
+          const st = res.status; try { await res.text(); } catch {}
+          out.textContent = st === 200 ? '正常' : st === 429 ? '額度用完' : [400, 401, 403].includes(st) ? '無效' : `無法判斷（HTTP ${st}）`;
+          out.style.color = st === 200 ? 'var(--ok)' : 'var(--bad)';
+        } catch { out.textContent = '無法連線'; out.style.color = 'var(--bad)'; }
+        busy(b, false);
+      }
+    };
+    $('#kl').onchange = async (e) => {
+      const c = e.target.closest('[data-a=on]'); if (!c) return;
+      const k = KS[+c.closest('.aikey').dataset.i];
+      try { await updVal('cwai/keys/' + k.id, { on: c.checked }); k.on = c.checked; toast(c.checked ? '已啟用' : '已停用'); } catch (x) { c.checked = !c.checked; fail(x); }
+    };
+    const kf = $('#kf');
+    kf.onsubmit = async (e) => {
+      e.preventDefault(); const er = $('#ke'); er.textContent = '';
+      const key = kf.key.value.trim(), label = kf.label.value.trim();
+      if (key.length < 20 || key.length > 200) return er.textContent = '金鑰長度應該在 20 到 200 個字元之間';
+      if (/\s/.test(key)) return er.textContent = '金鑰不能含空白';
+      if (label.length > 20) return er.textContent = '標籤最多 20 字';
+      if (KS.some(k => k.key === key)) return er.textContent = '這把金鑰已經新增過了';
+      const used = new Set(KS.map(k => k.id)); let n = 0; while (used.has('k' + n) && n < 100) n++;
+      if (n >= 100) return er.textContent = '金鑰已達 100 把上限';
+      const btn = $('.btn', kf); busy(btn, true);
+      try { await setVal('cwai/keys/k' + n, { key, label: label || '金鑰 ' + (n + 1), on: true, at: Date.now() }); kf.key.value = ''; toast('已新增金鑰'); P.ai(); }
+      catch (x) { er.textContent = errText(x); busy(btn, false); }
+    };
+    const cf = $('#cf');
+    cf.onsubmit = async (e) => {
+      e.preventDefault(); const er = $('#ce'); er.textContent = '';
+      const model = cf.model.value.trim(), daily = Number(cf.daily.value), nudge = Number(cf.nudge.value);
+      if (!/^[a-z0-9.-]{3,60}$/.test(model)) return er.textContent = '模型代號只能用小寫英文、數字、點與連字號（3–60 字）';
+      if (!Number.isInteger(daily) || daily < 0 || daily > 1000) return er.textContent = '每日則數要是 0 到 1000 的整數';
+      if (!Number.isInteger(nudge) || nudge < 1 || nudge > 20) return er.textContent = '推廣間隔要是 1 到 20 的整數';
+      const btn = $('.btn', cf); busy(btn, true);
+      try { await setVal('cwai/webcfg', { on: cf.on.checked, model, daily, nudge }); toast('已儲存設定'); busy(btn, false); } catch (x) { er.textContent = errText(x); busy(btn, false); }
+    };
   },
 
   async users() {
