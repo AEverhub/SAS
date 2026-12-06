@@ -1,23 +1,58 @@
 import { boot, $, $$, icon, toast, busy, confirmDlg, setUnread } from '../ui.js';
 import { esc, md, plain } from '../md.js';
-import { whenUser, onUser, errText, USER_RE, lookupUid, sendMail, broadcastMail, listMail, setRead, deleteMail, block, unblock, listBlocks, isSuspended, sendMessage, now, getVal } from '../fb.js';
+import { whenUser, onUser, errText, USER_RE, sendLinkedMail, claimMailLink, getMailLink, unlinkMailLink, listLinkedMail, setLinkedMailRead, deleteLinkedMail, subscribeLinkedMail, broadcastMail, listMail, setRead, deleteMail, block, unblock, listBlocks, isSuspended, sendMessage, now, getVal } from '../fb.js';
 
 boot();
-let me = null, mails = [], blocks = [], susp = false, tab = 'in', openId = null, draft = null, loadErr = '';
+let me = null, mails = [], blocks = [], susp = false, linkInfo = null, tab = 'in', openId = null, draft = null, loadErr = '';
 const pend = new Map();   // 已按刪除、正在等 5 秒復原的信：id → 計時器
+let stopShared = null, reloadTimer = null;
 const mp = () => $('#mp');
 const OFFICIAL = new Set(['broadcast', 'admin', 'reply']);
 const pad = (n) => String(n).padStart(2, '0');
 const fmtTime = (ms) => { if (!ms) return ''; const d = new Date(ms); return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const who = (m) => m.box === 'out' ? `收件人：${esc(m.toUser)}` : `${esc(m.fromName)}（${esc(m.fromUser)}）`;
-const visible = (box) => mails.filter(m => m.box === box);
-const unreadN = () => mails.filter(m => m.box === 'in' && !m.read && !pend.has(m.id)).length;
+const visible = (box) => mails.filter(m => m.box === box && !m.deleted);
+const unreadN = () => mails.filter(m => m.box === 'in' && !m.read && !m.deleted && !pend.has(m.id)).length;
 const syncBadge = () => { const n = unreadN(); setUnread(n); $('#cin').textContent = n || ''; };
+
+function renderLinkState() {
+  const status = $('#mail-link-status'), claimBox = $('#mail-link-claim-box'), unlink = $('#mail-link-unlink');
+  if (!status || !claimBox || !unlink) return;
+  if (loadErr) { status.textContent = '目前無法確認跨站配對狀態；請稍後重試。'; claimBox.hidden = true; unlink.hidden = true; return; }
+  const paired = !!linkInfo?.peerUid;
+  status.textContent = paired ? '已安全配對。兩站可查看同一人的一般新信；舊信不會搬移。' : '尚未配對。未配對時，新信只會顯示在各自登入帳號的隔離信箱。';
+  claimBox.hidden = paired; unlink.hidden = !paired;
+}
+function scheduleLoad() { clearTimeout(reloadTimer); reloadTimer = setTimeout(() => load(), 180); }
+function bindLinkControls() {
+  const input = $('#mail-link-pair-data'), claim = $('#mail-link-claim'), unlink = $('#mail-link-unlink');
+  claim.onclick = async () => {
+    const raw = input.value.trim(), split = raw.lastIndexOf(':'), arnUid = raw.slice(0, split), code = raw.slice(split + 1);
+    if (split < 1 || arnUid.length > 128 || !/^[a-f0-9]{64}$/i.test(code)) { toast('請貼上 ARN 顯示的完整配對資料。', 'bad'); return; }
+    if (!await confirmDlg('確認跨站配對', '配對後，你的 ARN 帳號與目前官網帳號可互看各自的新信箱內容；舊信不搬移。任何一方都可以解除配對。只有在兩個帳號都由你本人控制時繼續。', '確認配對', true)) return;
+    busy(claim, true);
+    try { await claimMailLink({ arnUid, code }); input.value = ''; toast('配對完成'); await load(); }
+    catch (e) { toast(errText(e), 'bad'); }
+    busy(claim, false);
+  };
+  unlink.onclick = async () => {
+    if (!await confirmDlg('解除跨站配對', '解除後，另一站將不能再查看你的新信箱；已建立的新信與舊信都保留在原資料路徑，不會刪除。', '解除配對', true)) return;
+    busy(unlink, true);
+    try { await unlinkMailLink(); toast('已解除配對'); await load(); }
+    catch (e) { toast(errText(e), 'bad'); }
+    busy(unlink, false);
+  };
+}
 
 async function load() {
   loadErr = ''; mp().innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
-  try { [mails, blocks, susp] = await Promise.all([listMail(), listBlocks(), isSuspended()]); }
+  try {
+    const [legacy, shared, pair, nextBlocks, nextSusp] = await Promise.all([listMail(), listLinkedMail(), getMailLink(), listBlocks(), isSuspended()]);
+    mails = [...legacy.map(m => ({ ...m, shared: false })), ...shared];
+    blocks = nextBlocks; susp = nextSusp; linkInfo = pair;
+  }
   catch (e) { loadErr = errText(e); }
+  renderLinkState();
   $('#susp').innerHTML = susp ? `<div class="suspend-note">${icon('ban')}<div><b>你的帳號已被停權</b><br>停權期間可以看信，但不能寄信或留言。如有疑問請聯絡網站管理員。</div></div>` : '';
   syncBadge(); render();
 }
@@ -38,7 +73,7 @@ function list() {
   if (!L.length) { mp().innerHTML = `<div class="card empty">${icon(tab === 'in' ? 'inbox' : 'send')}<p>${tab === 'in' ? '收件匣是空的，還沒有人寄信給你' : '還沒有寄出過信'}</p><p style="margin-top:16px"><button class="btn pri sm" data-new>${icon('pencil')}寫一封信</button></p></div>`; $('[data-new]').onclick = () => show('new'); return; }
   mp().innerHTML = `<div class="mlist">${L.map(m => pend.has(m.id)
     ? `<div class="undo" data-id="${esc(m.id)}"><span>已刪除「${esc(plain(m.subject, 30))}」</span><button class="btn ghost sm" data-undo>${icon('undo')}復原</button></div>`
-    : `<button class="mrow${m.read || m.box === 'out' ? '' : ' unread'}" data-id="${esc(m.id)}"><span class="dot" aria-hidden="true"></span><div><span class="who">${who(m)}${OFFICIAL.has(m.kind) ? '<span class="badge official">RMS 官方</span>' : ''}${!m.read && m.box === 'in' ? '<span class="sr">（未讀）</span>' : ''}</span><span class="sub">${esc(m.subject)}</span><span class="snip">${esc(plain(m.body, 60))}</span></div><span class="tm">${fmtTime(m.at)}</span></button>`).join('')}</div>`;
+    : `<button class="mrow${m.read || m.box === 'out' ? '' : ' unread'}" data-id="${esc(m.id)}"><span class="dot" aria-hidden="true"></span><div><span class="who">${who(m)}${m.shared ? '<span class="badge">跨站新信</span>' : ''}${OFFICIAL.has(m.kind) ? '<span class="badge official">RMS 官方</span>' : ''}${!m.read && m.box === 'in' ? '<span class="sr">（未讀）</span>' : ''}</span><span class="sub">${esc(m.subject)}</span><span class="snip">${esc(plain(m.body, 60))}</span></div><span class="tm">${fmtTime(m.at)}</span></button>`).join('')}</div>`;
   mp().onclick = (e) => {
     const u = e.target.closest('[data-undo]');
     if (u) { const id = u.closest('.undo').dataset.id; clearTimeout(pend.get(id)); pend.delete(id); syncBadge(); render(); return; }
@@ -50,7 +85,8 @@ async function open(id) {
   openId = id; const m = mails.find(x => x.id === id); render();
   if (m && m.box === 'in' && !m.read) {
     m.read = true; syncBadge();
-    try { await setRead(id); } catch { m.read = false; syncBadge(); }
+    try { if (m.shared) await setLinkedMailRead(m.mailboxUid, m.mailId); else await setRead(id); }
+    catch { m.read = false; syncBadge(); }
   }
 }
 
@@ -58,7 +94,7 @@ function detail(m) {
   const official = OFFICIAL.has(m.kind), mine = m.box === 'out';
   mp().innerHTML = `<div class="mview"><button class="btn ghost sm" id="back">${icon('chevron-left')}返回${mine ? '寄件備份' : '收件匣'}</button>
     <h2>${esc(m.subject)}</h2>
-    <div class="meta"><span>${mine ? '寄給' : '寄件人'}：${mine ? esc(m.toUser) : esc(m.fromName) + '（' + esc(m.fromUser) + '）'}</span>${official ? '<span class="badge official">RMS 官方</span>' : ''}<span>${fmtTime(m.at)}</span></div>
+    <div class="meta"><span>${mine ? '寄給' : '寄件人'}：${mine ? esc(m.toUser) : esc(m.fromName) + '（' + esc(m.fromUser) + '）'}</span>${m.shared ? '<span class="badge">跨站新信</span>' : ''}${official ? '<span class="badge official">RMS 官方</span>' : ''}<span>${fmtTime(m.at)}</span></div>
     <div class="prose">${md(m.body)}</div>
     <div class="acts">${!mine ? `<button class="btn pri sm" data-a="reply">${icon('reply')}回覆</button>` : ''}
       <button class="btn ghost sm" data-a="del">${icon('trash')}刪除</button><span class="gap"></span>
@@ -70,7 +106,10 @@ function detail(m) {
     if (a === 'reply') { draft = { to: m.fromUser, subject: ('回覆：' + m.subject.replace(/^回覆：/, '')).slice(0, 80) }; show('new'); }
     if (a === 'del') {
       openId = null; pend.set(m.id, setTimeout(async () => {
-        try { await deleteMail(m.id); mails = mails.filter(x => x.id !== m.id); } catch (x) { toast(errText(x), 'bad'); }
+        try {
+          if (m.shared) { await deleteLinkedMail(m.mailboxUid, m.mailId); m.deleted = true; }
+          else mails = mails.filter(x => x.id !== m.id);
+        } catch (x) { toast(errText(x), 'bad'); }
         pend.delete(m.id); syncBadge(); if (tab !== 'new' && !openId) render();
       }, 5000)); syncBadge(); render();
     }
@@ -141,9 +180,7 @@ function compose() {
         toast('已送到客服信箱');
       } else {
         if (to === me.username) { er.textContent = '不能寄信給自己'; busy(btn, false); return; }
-        const uid = await lookupUid(to);
-        if (!uid) { er.textContent = '找不到這個帳號'; busy(btn, false); return; }
-        await sendMail({ toUid: uid, toUser: to, subject, body }); toast('信已寄出');
+        await sendLinkedMail({ toUser: to, subject, body }); toast('信已寄出');
       }
       await load(); show('out');
     } catch (x) { er.textContent = sup && /權限/.test(errText(x)) ? '剛送出過留言，請一分鐘後再試' : errText(x); busy(btn, false); }
@@ -155,6 +192,10 @@ if (!me) location.replace('login.html?next=mail.html');
 else {
   onUser(u => { if (!u) location.replace('login.html?next=mail.html'); });
   $$('#mt button').forEach(b => b.onclick = () => show(b.dataset.t));
+  bindLinkControls();
   const h = location.hash.slice(1); if (['in', 'out', 'new'].includes(h)) { tab = h; $$('#mt button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === h)); }
   await load();
+  stopShared = subscribeLinkedMail(scheduleLoad);
+  window.addEventListener('focus', scheduleLoad);
+  window.addEventListener('beforeunload', () => stopShared?.(), { once: true });
 }

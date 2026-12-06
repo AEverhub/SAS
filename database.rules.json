@@ -1,5 +1,7 @@
 {
   "rules": {
+    ".read": false,
+    ".write": false,
     "rmsweb": {
       "site": {
         ".read": true,
@@ -59,18 +61,18 @@
             ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80"
           },
           "sub": {
-          ".validate": "newData.isString() && newData.val().length <= 160"
-        },
-        "img": {
-          ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val() === '' || newData.val().beginsWith('https://'))"
-        },
-        "link": {
-          ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val() === '' || newData.val().matches(/^https?:\\/\\//i) || (!newData.val().beginsWith('//') && !newData.val().matches(/^[a-z]+:/i) && newData.val().matches(/^[A-Za-z0-9_.~!$&'()*+,;=@%\\/?#-]+$/)))"
-        },
-        "linkText": {
-          ".validate": "newData.isString() && newData.val().length <= 20"
-        },
-        "order": {
+            ".validate": "newData.isString() && newData.val().length <= 160"
+          },
+          "img": {
+            ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val() === '' || newData.val().beginsWith('https://'))"
+          },
+          "link": {
+            ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val() === '' || newData.val().matches(/^https?:\\/\\//i) || (!newData.val().beginsWith('//') && !newData.val().matches(/^[a-z]+:/i) && newData.val().matches(/^[A-Za-z0-9_.~!$&'()*+,;=@%\\/?#-]+$/)))"
+          },
+          "linkText": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "order": {
             ".validate": "newData.isNumber()"
           },
           "$other": {
@@ -176,29 +178,29 @@
             ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
           },
           "tag": {
-          ".validate": "newData.isString() && newData.val().length <= 20"
-        },
-        "icon": {
-          ".validate": "newData.isString() && newData.val().length <= 20"
-        },
-        "order": {
-          ".validate": "newData.isNumber()"
-        },
-        "summary": {
-          ".validate": "newData.isString() && newData.val().length <= 200"
-        },
-        "body": {
-          ".validate": "newData.isString() && newData.val().length <= 20000"
-        },
-        "img": {
-          ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val() === '' || newData.val().beginsWith('https://'))"
-        },
-        "link": {
-          ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val() === '' || newData.val().matches(/^https?:\\/\\//i) || (!newData.val().beginsWith('//') && !newData.val().matches(/^[a-z]+:/i) && newData.val().matches(/^[A-Za-z0-9_.~!$&'()*+,;=@%\\/?#-]+$/)))"
-        },
-        "linkText": {
-          ".validate": "newData.isString() && newData.val().length <= 20"
-        },
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "icon": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "order": {
+            ".validate": "newData.isNumber()"
+          },
+          "summary": {
+            ".validate": "newData.isString() && newData.val().length <= 200"
+          },
+          "body": {
+            ".validate": "newData.isString() && newData.val().length <= 20000"
+          },
+          "img": {
+            ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val() === '' || newData.val().beginsWith('https://'))"
+          },
+          "link": {
+            ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val() === '' || newData.val().matches(/^https?:\\/\\//i) || (!newData.val().beginsWith('//') && !newData.val().matches(/^[a-z]+:/i) && newData.val().matches(/^[A-Za-z0-9_.~!$&'()*+,;=@%\\/?#-]+$/)))"
+          },
+          "linkText": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
           "updatedAt": {
             ".validate": "newData.isNumber()"
           },
@@ -317,6 +319,9 @@
           },
           "mail": {
             ".validate": "newData.isNumber() && newData.val() === now && (!data.exists() || data.val() < now - 15000 || (root.child('rmsweb/roles/' + auth.uid).val() === 'admin' || auth.token.email === 'admin@id.vrms.cloud'))"
+          },
+          "pair": {
+            ".validate": "newData.isNumber() && newData.val() === now && (!data.exists() || data.val() < now - 30000)"
           }
         }
       },
@@ -539,6 +544,94 @@
             },
             "$other": {
               ".validate": false
+            }
+          }
+        }
+      },
+      "arnUsernames": {
+        "$name": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.token.email === $name + '@rms.com' && auth.uid === newData.val() && (!data.exists() || data.val() === auth.uid)",
+          ".validate": "auth != null && $name.matches(/^[a-z0-9_]{3,20}$/) && !$name.matches(/^(rms|official|support|system|root|moderator|administrator)$/) && newData.isString() && newData.val() === auth.uid"
+        }
+      },
+      "mailLinks": {
+        "challenges": {
+          "$code": {
+            ".read": "auth != null && auth.token.email.matches(/^[^@]+@rms\\.com$/i) && auth.uid === data.child('arnUid').val() && data.child('createdAt').val() > now - 240000",
+            ".write": "(!data.exists() && $code.matches(/^[a-f0-9]{64}$/) && auth.token.email.matches(/^[^@]+@rms\\.com$/i) && newData.hasChildren(['arnUid', 'createdAt']) && newData.child('arnUid').val() === auth.uid && newData.child('createdAt').val() === now && newData.parent().parent().parent().child('limits/' + auth.uid + '/pair').val() === now) || (data.exists() && !newData.exists() && auth.token.email.matches(/^[^@]+@rms\\.com$/i) && auth.uid === data.child('arnUid').val()) || (data.exists() && !newData.exists() && auth.token.email.matches(/^[^@]+@id\\.vrms\\.cloud$/i) && newData.parent().parent().child('byUid/' + data.child('arnUid').val() + '/peerUid').val() === auth.uid && newData.parent().parent().child('byUid/' + auth.uid + '/peerUid').val() === data.child('arnUid').val() && newData.parent().parent().child('byUid/' + data.child('arnUid').val() + '/pairCode').val() === $code && newData.parent().parent().child('byUid/' + auth.uid + '/pairCode').val() === $code)",
+            ".validate": "newData.hasChildren(['arnUid', 'createdAt'])",
+            "arnUid": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128"
+            },
+            "createdAt": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "byUid": {
+          "$uid": {
+            ".read": "auth != null && (auth.uid === $uid || auth.uid === data.child('peerUid').val())",
+            ".write": "(auth != null && auth.token.email.matches(/^[^@]+@id\\.vrms\\.cloud$/i) && !data.exists() && newData.hasChildren(['peerUid', 'pairCode', 'createdAt']) && newData.child('createdAt').val() === now && newData.child('pairCode').val().matches(/^[a-f0-9]{64}$/) && root.child('rmsweb/mailLinks/challenges/' + newData.child('pairCode').val()).exists() && root.child('rmsweb/mailLinks/challenges/' + newData.child('pairCode').val() + '/createdAt').val() > now - 240000 && root.child('rmsweb/mailLinks/challenges/' + newData.child('pairCode').val() + '/arnUid').val() !== auth.uid && !root.child('rmsweb/mailLinks/byUid/' + auth.uid).exists() && !root.child('rmsweb/mailLinks/byUid/' + root.child('rmsweb/mailLinks/challenges/' + newData.child('pairCode').val() + '/arnUid').val()).exists() && (($uid === auth.uid && newData.child('peerUid').val() === root.child('rmsweb/mailLinks/challenges/' + newData.child('pairCode').val() + '/arnUid').val()) || ($uid === root.child('rmsweb/mailLinks/challenges/' + newData.child('pairCode').val() + '/arnUid').val() && newData.child('peerUid').val() === auth.uid)) && newData.parent().child(newData.child('peerUid').val()).child('peerUid').val() === $uid && newData.parent().child(newData.child('peerUid').val()).child('pairCode').val() === newData.child('pairCode').val()) || (auth != null && data.exists() && !newData.exists() && (auth.uid === $uid || auth.uid === data.child('peerUid').val()) && root.child('rmsweb/mailLinks/byUid/' + data.child('peerUid').val() + '/peerUid').val() === $uid && root.child('rmsweb/mailLinks/byUid/' + data.child('peerUid').val() + '/pairCode').val() === data.child('pairCode').val() && !newData.parent().child(data.child('peerUid').val()).exists())",
+            ".validate": "newData.hasChildren(['peerUid', 'pairCode', 'createdAt'])",
+            "peerUid": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128"
+            },
+            "pairCode": {
+              ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9]{64}$/)"
+            },
+            "createdAt": {
+              ".validate": "newData.isNumber() && newData.val() === now"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      },
+      "linkedMail": {
+        "mailboxes": {
+          "$uid": {
+            ".read": "auth != null && (auth.uid === $uid || auth.uid === root.child('rmsweb/mailLinks/byUid/' + $uid + '/peerUid').val())",
+            "$mid": {
+              ".write": "(auth != null && auth != null && (auth.token.email.matches(/^[^@]+@rms\\.com$/i) || auth.token.email.matches(/^[^@]+@id\\.vrms\\.cloud$/i)) && !data.exists() && auth.uid === newData.child('fromUid').val() && newData.child('fromEmail').val() === auth.token.email && newData.child('toUid').val() !== auth.uid && newData.child('toUid').val() !== root.child('rmsweb/mailLinks/byUid/' + auth.uid + '/peerUid').val() && ((root.child('rmsweb/usernames/' + newData.child('toUser').val()).val() === newData.child('toUid').val() && root.child('rmsweb/users/' + newData.child('toUid').val()).exists()) || root.child('rmsweb/arnUsernames/' + newData.child('toUser').val()).val() === newData.child('toUid').val()) && !(root.child('rmsweb/usernames/' + newData.child('toUser').val()).exists() && root.child('rmsweb/arnUsernames/' + newData.child('toUser').val()).exists() && root.child('rmsweb/usernames/' + newData.child('toUser').val()).val() !== root.child('rmsweb/arnUsernames/' + newData.child('toUser').val()).val()) && root.child('rmsweb/suspended/' + auth.uid).val() !== true && root.child('rmsweb/blocks/' + newData.child('toUid').val() + '/' + auth.uid).val() !== true && newData.parent().parent().parent().parent().child('limits/' + auth.uid + '/mail').val() === now && newData.child('deleted').val() === false && newData.child('at').val() === now && ((($uid === newData.child('fromUid').val() && newData.child('box').val() === 'out' && newData.child('read').val() === true) || ($uid === newData.child('toUid').val() && newData.child('box').val() === 'in' && newData.child('read').val() === false))) && (newData.parent().parent().child(newData.child('fromUid').val() + '/' + $mid).exists() && newData.parent().parent().child(newData.child('toUid').val() + '/' + $mid).exists() && newData.parent().parent().child(newData.child('fromUid').val() + '/' + $mid).child('fromUid').val() === newData.parent().parent().child(newData.child('toUid').val() + '/' + $mid).child('fromUid').val() && newData.parent().parent().child(newData.child('fromUid').val() + '/' + $mid).child('fromEmail').val() === newData.parent().parent().child(newData.child('toUid').val() + '/' + $mid).child('fromEmail').val() && newData.parent().parent().child(newData.child('fromUid').val() + '/' + $mid).child('toUid').val() === newData.parent().parent().child(newData.child('toUid').val() + '/' + $mid).child('toUid').val() && newData.parent().parent().child(newData.child('fromUid').val() + '/' + $mid).child('toUser').val() === newData.parent().parent().child(newData.child('toUid').val() + '/' + $mid).child('toUser').val() && newData.parent().parent().child(newData.child('fromUid').val() + '/' + $mid).child('subject').val() === newData.parent().parent().child(newData.child('toUid').val() + '/' + $mid).child('subject').val() && newData.parent().parent().child(newData.child('fromUid').val() + '/' + $mid).child('body').val() === newData.parent().parent().child(newData.child('toUid').val() + '/' + $mid).child('body').val() && newData.parent().parent().child(newData.child('fromUid').val() + '/' + $mid).child('at').val() === newData.parent().parent().child(newData.child('toUid').val() + '/' + $mid).child('at').val() && newData.parent().parent().child(newData.child('fromUid').val() + '/' + $mid).child('box').val() === 'out' && newData.parent().parent().child(newData.child('toUid').val() + '/' + $mid).child('box').val() === 'in' && newData.parent().parent().child(newData.child('fromUid').val() + '/' + $mid).child('read').val() === true && newData.parent().parent().child(newData.child('toUid').val() + '/' + $mid).child('read').val() === false && newData.parent().parent().child(newData.child('fromUid').val() + '/' + $mid).child('deleted').val() === false && newData.parent().parent().child(newData.child('toUid').val() + '/' + $mid).child('deleted').val() === false)) || (auth != null && (auth.uid === $uid || auth.uid === root.child('rmsweb/mailLinks/byUid/' + $uid + '/peerUid').val()) && newData.exists() && newData.child('box').val() === data.child('box').val() && newData.child('fromUid').val() === data.child('fromUid').val() && newData.child('fromEmail').val() === data.child('fromEmail').val() && newData.child('toUid').val() === data.child('toUid').val() && newData.child('toUser').val() === data.child('toUser').val() && newData.child('subject').val() === data.child('subject').val() && newData.child('body').val() === data.child('body').val() && newData.child('at').val() === data.child('at').val() && (newData.child('read').val() === data.child('read').val() || (data.child('box').val() === 'in' && newData.child('read').val() === true)) && (newData.child('deleted').val() === data.child('deleted').val() || newData.child('deleted').val() === true))",
+              ".validate": "newData.hasChildren(['box', 'fromUid', 'fromEmail', 'toUid', 'toUser', 'subject', 'body', 'at', 'read', 'deleted'])",
+              "box": {
+                ".validate": "newData.val() === 'in' || newData.val() === 'out'"
+              },
+              "fromUid": {
+                ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128 && (newData.val() === data.val() || newData.val() === auth.uid)"
+              },
+              "fromEmail": {
+                ".validate": "newData.isString() && newData.val().length <= 254 && (newData.val() === data.val() || newData.val() === auth.token.email)"
+              },
+              "toUid": {
+                ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128"
+              },
+              "toUser": {
+                ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9_]{3,20}$/)"
+              },
+              "subject": {
+                ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80"
+              },
+              "body": {
+                ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 5000"
+              },
+              "at": {
+                ".validate": "newData.isNumber() && (newData.val() === data.val() || newData.val() === now)"
+              },
+              "read": {
+                ".validate": "newData.isBoolean()"
+              },
+              "deleted": {
+                ".validate": "newData.isBoolean()"
+              },
+              "$other": {
+                ".validate": false
+              }
             }
           }
         }

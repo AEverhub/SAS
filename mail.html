@@ -36,6 +36,17 @@
 <div class="page-narrow">
   <div class="page-title"><h1><svg class="i"><use href="#i-mailbox"/></svg>站內信箱</h1><a class="btn ghost sm" href="shop.html"><svg class="i"><use href="#i-shop"/></svg>前往商城</a></div>
   <div id="susp"></div>
+  <section class="card" id="mail-link-card" aria-labelledby="mail-link-title">
+    <h2 id="mail-link-title">ARN／官網新信同步</h2>
+    <p class="muted">一般新信使用隔離的新信箱。雙帳號完成一次性安全配對後，兩站可共同查看配對帳號的新信；舊信不搬移，客服與管理員公告仍走原信箱。任何一方都可解除配對。</p>
+    <p id="mail-link-status" role="status" aria-live="polite">正在確認配對狀態…</p>
+    <div id="mail-link-claim-box">
+      <label class="field"><span>貼上 ARN 提供的一次性配對資料</span><input class="inp" id="mail-link-pair-data" autocomplete="off" maxlength="200" placeholder="ARN UID:64 位安全碼"></label>
+      <button class="btn pri sm" type="button" id="mail-link-claim">確認配對</button>
+      <p class="hint">配對資料 4 分鐘內有效、僅能使用一次。只在你已登入自己官網帳號時輸入，切勿轉傳給他人。</p>
+    </div>
+    <button class="btn danger sm" type="button" id="mail-link-unlink" hidden>解除跨站配對</button>
+  </section>
   <div class="tabbar" role="tablist" aria-label="信箱分頁" id="mt">
     <button role="tab" data-t="in" aria-selected="true"><svg class="i"><use href="#i-inbox"/></svg>收件匣<span class="cnt" id="cin"></span></button>
     <button role="tab" data-t="out" aria-selected="false"><svg class="i"><use href="#i-send"/></svg>寄件備份</button>
